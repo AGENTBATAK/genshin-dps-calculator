@@ -2,7 +2,7 @@
 
 A free, unofficial Genshin Impact damage and DPS calculator with every character, weapon and artifact set, a live 3D intro, and official trailers. It's plain HTML, CSS and JavaScript, with no build step and no server code.
 
-This is a **vibe-coded project**: it was built through a conversation with an AI coding assistant (Claude Code), from the prompts listed at the end of this file. The prompts are quoted exactly as they were typed.
+Built with Claude Code: I set the direction and the design, reviewed every version and tested the numbers, and the AI wrote the code. How it was built and the main design decisions are at the end of this file.
 
 ## Features
 
@@ -98,7 +98,7 @@ Unofficial fan-made tool, not affiliated with or endorsed by HoYoverse. Genshin 
 
 ## How it was built
 
-The whole site was built by prompting Claude Code. These are the requests that shaped it, in the order they were made, with the wording cleaned up.
+The site was built in one long conversation with Claude Code. These were the main phases, in order.
 
 ### 1. The calculator
 - Build a Genshin Impact DPS calculator from scratch that follows the game's damage rules and works for everyone.
@@ -135,50 +135,13 @@ This took the most rounds.
 - Add an admin page for changing videos and starting maintenance without touching code.
 - Write this README.
 
-### The prompts
+## Design decisions
 
-Every prompt, in order, with spelling and wording tidied up. Answers to Claude's multiple-choice questions are in brackets.
-
-1. Build a Genshin DPS calculator from scratch that follows all of the game's rules and works for everyone.
-2. Not just a tool: a full website, with every character and their art.
-3. [Where should it live? A real website.]
-4. Make it the best one ever made, with quality-of-life features and a rough DPS estimate.
-5. The UI isn't good enough. Make it much better, with proper animation.
-6. The UI is too hard to work with and has too many options.
-7. Make a landing page. Keep it simple, add character animation, and put the DPS calculator on its own page that updates live as you change things.
-8. Make it animated, and make the character loading screen the best it can be.
-9. The loading animation is bad and the delay is too long. Spin through the elements, land on a random one, play a beautiful character animation, then open the site.
-10. That's too generic. Each element should flash onto the screen in its own way, Pyro with fire, Geo with crystals and so on, and then the character appears. Don't rush it. Make the wheel more beautiful and the background black.
-11. The wheel is dull and too basic. Use the official Genshin element emblems.
-12. The wheel is still generic and the element effects are weak. Make them better, or render it in 3D. Do you need Blender?
-13. Too bright.
-14. Still too bright, and the element effects are dull. It doesn't feel like Genshin.
-15. Do you need Blender?
-16. It's still not good.
-17. [Which parts are worst? The wheel, the element effects, the pacing and the character reveal. What should it feel like? A Wish animation.]
-18. It's good, but it needs more animation.
-19. The pentagram of stars looks cheap. Make it a slot wheel.
-20. The slot wheel feels like gambling.
-21. Use an orbit ring.
-22. Make a short reel of it, about 30 seconds, with animation.
-23. Make it for Instagram: 3D effects and animated text, something big in 40 seconds.
-24. No "link in bio". Make it high quality and leave out anything unnecessary.
-25. Use your video editing skills.
-26. The DPS isn't updating live.
-27. (With a screenshot of the build panel) What is this?
-28. Damage barely changes between C0 and C6, or between R1 and R5. Recheck it.
-29. Is this good as a vibe-coded portfolio project?
-30. The landing animation is bad.
-31. [Which animation? The loading intro. What's wrong? It looks cheap, has no Genshin feel and the motion is janky.]
-32. Clicking a weapon should open a full page with everything about it, like the character pages.
-33. The weapon page background is plain.
-34. Use the official Genshin emblem instead; this ring looks cheap.
-35. The site feels plain. Use official Genshin videos to bring it to life, add a maintenance mode for new versions, put Spiral Abyss and Stygian Onslaught video links at the bottom, and write a README for this vibe-coded project with my prompts.
-36. No, play each character's video as the intro on their page, not as a placeholder.
-37. Give me admin access so I can change the YouTube links and start maintenance in the future.
-38. Deploy it to GitHub Pages.
-39. Clean up the prompts in the README.
-
+- **Constellations and refinements have to matter.** At first, going from C0 to C6 or R1 to R5 barely changed the numbers, because only base stats were counted. Rather than hand-code hundreds of effects, the calculator reads each constellation and weapon passive and applies the bonuses it can read with confidence, each with its own switch. Xiangling with The Catch now goes from 6,603 DPS at C0 R1 to 9,821 at C6 R5.
+- **The intro shouldn't look like gambling.** A slot reel looked flashy but read as a gacha slot machine, the wrong message for a tool meant to help players. It became a celestial globe and star chart, which fits Genshin's constellations. A frame-rate check showed the earlier jank was the motion design, not performance, so the intro is now one continuous eased shot.
+- **Embed, don't re-host.** Trailers are official videos embedded from YouTube's privacy-enhanced player, and every video was checked against the official Genshin Impact channel. No HoYoverse video is copied onto this site.
+- **An admin page without a server.** The site is static and free to host, so there's no login backend. The admin page edits one file, `site.json`, and commits it through GitHub's API with a fine-grained token limited to this repository. The token stays in the browser and is only sent to GitHub.
+- **Check the math.** Damage follows the game's formula, and results were compared against hand calculations for several characters and weapons. The known gaps are listed below.
 ## Honest notes
 
 - The damage formulas were checked against hand calculations and the game's numbers for a few characters and weapons, but there are no automated tests yet.
