@@ -2,6 +2,8 @@
 // repository through the GitHub contents API with the owner's own access token, or downloads it.
 (function () {
   'use strict';
+  // GitHub Pages can't send anti-framing headers, so refuse to run inside another site's frame (clickjacking).
+  if (window.top !== window.self) { document.body.textContent = 'Open the admin page directly, not inside another site.'; return; }
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const GH_KEY = 'gdps-admin:gh', TOKEN_KEY = 'gdps-admin:token';

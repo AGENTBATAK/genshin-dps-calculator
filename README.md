@@ -86,6 +86,10 @@ Everything you'll want to change later lives in `site.json`, and `admin.html` is
 
 **Security:** this is a static site, so there's no server-side login. The access token is the lock: only someone with a token for your repository can change the live site. The token is kept in your browser and only sent to GitHub. Use a fine-grained token limited to this one repository, give it an expiry, and use **Forget token** on any computer that isn't yours.
 
+The token can change any file in the repository, not just `site.json`, so treat it like a password. Keep two-factor sign-in on for your GitHub account, and if a token ever leaks, delete it on GitHub straight away. Every GitHub Pages site under your name shares one browser origin, so only tick "Remember the token" if this is your only Pages site.
+
+**Browser protections:** both pages carry a Content-Security-Policy that only allows scripts from this site and the three.js CDN, images from Project Amber and YouTube, video frames from YouTube's privacy-enhanced player, and (on the admin page) requests to GitHub's API. There is no inline JavaScript, and all text from `site.json` and the game data is escaped before it's shown. The admin page refuses to run inside another site's frame and sends no referrer.
+
 ## Updating the videos by hand
 
 You can also edit `site.json` directly. `videos.hero` is the trailer behind the landing page, `videos.gallery` the trailer gallery, `videos.characters` maps each character's name to the video that plays as their page intro, and `endgame` holds the footer guide sections. Use videos from the [official channel](https://www.youtube.com/@GenshinImpact/videos) for trailers and intros.

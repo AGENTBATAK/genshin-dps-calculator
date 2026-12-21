@@ -327,7 +327,13 @@
   const txt = (o, k, lab, v, ph = '') => `<label class="f wide"><span>${lab}</span><input id="${o}-${k}" data-o="${o}" data-k="${k}" type="text" maxlength="60" autocomplete="off" value="${esc(v)}" placeholder="${esc(ph)}"></label>`;
   const sel = (o, k, lab, v, opts, cls = '') => `<label class="f ${cls}"><span>${lab}</span><select id="${o}-${k}" data-o="${o}" data-k="${k}" data-r>${opts.map(x => { const [a, l] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(a)}"${String(a) === String(v) ? ' selected' : ''}>${esc(l)}</option>`; }).join('')}</select></label>`;
   const stars = n => '★'.repeat(n || 0);
-  const img = (src, alt, cls = '') => `<img class="${cls} fade" src="${esc(src)}" alt="${esc(alt)}" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'">`;
+  // Broken-image handling without inline handlers, so the Content-Security-Policy can forbid inline script.
+  document.addEventListener('error', e => {
+    const t = e.target; if (!(t instanceof HTMLImageElement)) return;
+    if (t.dataset.fallback) { const f = t.dataset.fallback; delete t.dataset.fallback; t.src = f; return; }
+    if (t.dataset.onerr === 'remove') t.remove(); else if (t.dataset.onerr === 'hide') t.style.visibility = 'hidden';
+  }, true);
+  const img = (src, alt, cls = '') => `<img class="${cls} fade" src="${esc(src)}" alt="${esc(alt)}" loading="lazy" decoding="async" data-onerr="hide">`;
   // Images fade in once they've loaded instead of popping in half-drawn.
   const shown = i => { if (i.classList.contains('fade')) i.classList.add('ok'); };
   document.addEventListener('load', e => { if (e.target.tagName === 'IMG') shown(e.target); }, true);
@@ -935,8 +941,8 @@
     const equip = party.length ? party.map(x => `<button type="button" class="${x.m.w.id === String(id) ? 'sec' : 'pri'}" data-a="equipw" data-id="${esc(String(id))}" data-i="${x.i}"${x.m.w.id === String(id) ? ' disabled' : ''}>${x.m.w.id === String(id) ? `${esc(x.c.name)} has it` : `Equip on ${esc(x.c.name)}`}</button>`).join('') : `<p class="note">No one in your party uses a ${esc(tname.toLowerCase())}.</p>`;
     return `<section class="char-hero weapon-hero r${w.rank}">
       <div class="wp-art"><span class="wp-rays" aria-hidden="true"></span><span class="wp-glow" aria-hidden="true"></span>
-        <img class="wp-type" src="${D.ASSET}UI_GachaTypeIcon_${{ WEAPON_SWORD_ONE_HAND: 'Sword', WEAPON_CLAYMORE: 'Claymore', WEAPON_POLE: 'Pole', WEAPON_CATALYST: 'Catalyst', WEAPON_BOW: 'Bow' }[w.type] || 'Sword'}.png" alt="" aria-hidden="true" onerror="this.remove()">
-        <span class="wp-dust" aria-hidden="true">${Array.from({ length: 22 }, () => `<i style="--x:${(Math.random() * 100).toFixed(1)}%;--d:${(-Math.random() * 9).toFixed(2)}s;--t:${(6 + Math.random() * 6).toFixed(2)}s;--s:${(2 + Math.random() * 3).toFixed(1)}px;--w:${(Math.random() * 40 - 20).toFixed(0)}px"></i>`).join('')}</span><img class="art fade" src="${esc(art)}" alt="${esc(w.name)}" onerror="this.onerror=null;this.src='${esc(w.icon)}'"></div>
+        <img class="wp-type" src="${D.ASSET}UI_GachaTypeIcon_${{ WEAPON_SWORD_ONE_HAND: 'Sword', WEAPON_CLAYMORE: 'Claymore', WEAPON_POLE: 'Pole', WEAPON_CATALYST: 'Catalyst', WEAPON_BOW: 'Bow' }[w.type] || 'Sword'}.png" alt="" aria-hidden="true" data-onerr="remove">
+        <span class="wp-dust" aria-hidden="true">${Array.from({ length: 22 }, () => `<i style="--x:${(Math.random() * 100).toFixed(1)}%;--d:${(-Math.random() * 9).toFixed(2)}s;--t:${(6 + Math.random() * 6).toFixed(2)}s;--s:${(2 + Math.random() * 3).toFixed(1)}px;--w:${(Math.random() * 40 - 20).toFixed(0)}px"></i>`).join('')}</span><img class="art fade" src="${esc(art)}" alt="${esc(w.name)}" data-fallback="${esc(w.icon)}"></div>
       <div class="ch-info"><p class="meta"><span class="tag">${esc(tname)}</span>${spName ? `<span class="tag">${esc(spName)}</span>` : ''}<span class="stars" aria-label="${w.rank} stars">${stars(w.rank)}</span></p><h1>${esc(w.name)}</h1>
       <p class="wp-key"><span><b>${fmt(top.atk)}</b> base ATK</span>${top.sp ? `<span><b>${spv(top)}</b> ${esc(spName)}</span>` : ''}<small>at Lv. ${esc(lvls[lvls.length - 1] || '90/90')}</small></p>
       ${w.desc ? `<p class="lede">${esc(w.desc)}</p>` : ''}
@@ -1044,7 +1050,7 @@
     const sparks = Array.from({ length: 18 }, (_, k) => `<i class="pt" style="--x:${(k * 37) % 100}%;--s:${4 + (k * 7) % 7}px;--t:${5 + (k * 3) % 6}s;--dl:${-((k * 1.7) % 6).toFixed(1)}s"></i>`).join('');
     const stage = feat.length ? `<div class="sparks" aria-hidden="true">${sparks}</div>` + feat.map((c, i) => `<figure class="slide${i === 0 ? ' on' : ''}" style="--el:${ELV(c.el)}" aria-hidden="${i !== 0}">
         <span class="aura" aria-hidden="true"></span>
-        <span class="float"><img class="fade" src="${esc(splashOf(c))}" alt="${esc(c.name)}" decoding="async"${i ? ' loading="lazy"' : ''} onerror="this.style.visibility='hidden'"></span>
+        <span class="float"><img class="fade" src="${esc(splashOf(c))}" alt="${esc(c.name)}" decoding="async"${i ? ' loading="lazy"' : ''} data-onerr="hide"></span>
         <figcaption><span class="tag el"><span class="dot"></span>${esc(c.el)}</span><b>${esc(c.name)}</b><a href="#character/${esc(c.id)}">See talents</a></figcaption>
       </figure>`).join('') + `<div class="sdots">${feat.map((c, i) => `<button type="button" class="sdot${i === 0 ? ' on' : ''}" data-show="${i}" aria-label="Show ${esc(c.name)}"></button>`).join('')}</div>`
       : '<div class="slide on skel"></div>';
