@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genshin DPS Calculator</title>
+<meta name="description" content="Free, unofficial Genshin Impact DPS calculator with every character, weapon and artifact set. Build or import your team, get a quick DPS estimate, pick hits from real talents and see damage with every reaction.">
+<meta name="theme-color" content="#231c3d">
+<link rel="preconnect" href="https://gi.yatta.moe" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=53">
+<link rel="stylesheet" href="css/loader.css?v=42">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23231c3d'/%3E%3Cpath d='M14 46h8V30h-8zM28 46h8V18h-8zM42 46h8V24h-8z' fill='%23ff8f73'/%3E%3C/svg%3E">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="g-anemo" viewBox="0 0 24 24"><path d="M4 9h10a3 3 0 1 0-3-3M3 13h14a3 3 0 1 1-3 3M6 17h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="g-geo" viewBox="0 0 24 24"><path d="M12 2l8 7-8 13-8-13zM4 9h16M12 2v20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="g-electro" viewBox="0 0 24 24"><path d="M13.5 2L5 13.5h6L10 22l9-12h-6.2l.7-8z" fill="currentColor"/></symbol>
+  <symbol id="g-dendro" viewBox="0 0 24 24"><path d="M4.5 19.5C4.5 10.5 10.5 4 20 4c0 9.5-6.5 15.5-15.5 15.5z" fill="currentColor"/><path d="M5 19l9.5-9.5" stroke="#000" stroke-opacity=".45" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="g-hydro" viewBox="0 0 24 24"><path d="M12 2.5C9 7.5 5 11 5 15.2a7 7 0 0 0 14 0C19 11 15 7.5 12 2.5z" fill="currentColor"/></symbol>
+  <symbol id="g-pyro" viewBox="0 0 24 24"><path d="M12.5 2c.8 4 6 6.2 6 12.2a6.5 6.5 0 0 1-13 0c0-3.2 2-5.4 3.2-7.2.1 2.2 1 3.4 2.2 3.6-.3-3.2-.4-5.8 1.6-8.6z" fill="currentColor"/></symbol>
+  <symbol id="g-cryo" viewBox="0 0 24 24"><path d="M12 2v20M3.4 7l17.2 10M3.4 17L20.6 7M9 3.8l3 2.2 3-2.2M9 20.2l3-2.2 3 2.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+<div class="loader" id="loader" role="status" aria-live="polite">
+  <canvas id="ld3d" aria-hidden="true"></canvas>
+  <div class="ld-fx" id="ldfx" aria-hidden="true"></div>
+  <div class="ld-stage">
+    <div class="wheel-wrap">
+      <svg class="ld-ring" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="99" class="rt"/><circle cx="100" cy="100" r="99" class="rp" id="ldring"/></svg>
+      <svg class="orn" id="orn" viewBox="0 0 200 200" aria-hidden="true"></svg>
+      <span class="burst" aria-hidden="true"></span>
+      <svg class="hub" viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,4 58,42 96,50 58,58 50,96 42,58 4,50 42,42"/><polygon class="h2" points="50,22 54,46 78,50 54,54 50,78 46,54 22,50 46,46"/><circle cx="50" cy="50" r="6"/></svg>
+      <div class="wheel" id="wheel" aria-hidden="true">
+        <span class="em" data-el="Anemo" style="--a:0deg;--el:var(--anemo)"><i><img src="https://gi.yatta.moe/assets/UI/UI_Buff_Element_Wind.png" alt=""></i></span>
+        <span class="em" data-el="Geo" style="--a:51.43deg;--el:var(--geo)"><i><img src="https://gi.yatta.moe/assets/UI/UI_Buff_Element_Rock.png" alt=""></i></span>
+        <span class="em" data-el="Electro" style="--a:102.86deg;--el:var(--electro)"><i><img src="https://gi.yatta.moe/assets/UI/UI_Buff_Element_Electric.png" alt=""></i></span>
+        <span class="em" data-el="Dendro" style="--a:154.29deg;--el:var(--dendro)"><i><img src="https://gi.yatta.moe/assets/UI/UI_Buff_Element_Grass.png" alt=""></i></span>
+        <span class="em" data-el="Hydro" style="--a:205.71deg;--el:var(--hydro)"><i><img src="https://gi.yatta.moe/assets/UI/UI_Buff_Element_Water.png" alt=""></i></span>
+        <span class="em" data-el="Pyro" style="--a:257.14deg;--el:var(--pyro)"><i><img src="https://gi.yatta.moe/assets/UI/UI_Buff_Element_Fire.png" alt=""></i></span>
+        <span class="em" data-el="Cryo" style="--a:308.57deg;--el:var(--cryo)"><i><img src="https://gi.yatta.moe/assets/UI/UI_Buff_Element_Ice.png" alt=""></i></span>
+      </div>
+    </div>
+    <p class="ld-name">Genshin DPS Calculator</p>
+    <p class="ld-msg" id="ldmsg">Loading characters</p>
+  </div>
+  <figure class="ld-char" id="ldchar" hidden>
+    <span class="ld-pillar" aria-hidden="true"></span>
+    <img id="ldimg" alt="">
+    <figcaption><span class="tag el" id="ldel"></span><b id="ldname"></b><span class="ld-stars" id="ldstars" aria-hidden="true"></span></figcaption>
+  </figure>
+  <button type="button" class="ld-skip" id="ldskip">Skip</button>
+</div>
+<a class="skip" href="#view">Skip to content</a>
+<header class="top">
+  <div class="wrap bar-in">
+    <a class="brand" href="#home">Genshin DPS Calculator</a>
+    <nav class="nav" aria-label="Main">
+      <a href="#calc">Calculator</a>
+      <a href="#characters">Characters</a>
+      <a href="#weapons">Weapons</a>
+      <a href="#artifacts">Artifacts</a>
+      <a href="#about">How it works</a>
+    </nav>
+  </div>
+</header>
+
+<main id="view" tabindex="-1">
+  <section class="band"><div class="wrap"><p class="note">Loading…</p></div></section>
+</main>
+
+<footer class="foot band">
+  <div class="wrap">
+    <section class="endgame" id="endgame" aria-label="Endgame guides"></section>
+    <p>Unofficial fan-made calculator. Not affiliated with or endorsed by HoYoverse. Genshin Impact, its characters, game images and trailers belong to HoYoverse.</p>
+    <p>Character, weapon and artifact data and images come live from <a href="https://gi.yatta.moe/">Project Amber</a>. Damage formulas follow the <a href="https://genshin-impact.fandom.com/wiki/Damage">Genshin Impact Wiki</a>. Trailers are embedded from the <a href="https://www.youtube.com/@GenshinImpact">official Genshin Impact YouTube channel</a>; guides belong to their creators.</p>
+    <p>No account, and this site doesn't track you. Your builds stay in your own browser. Videos are embedded from YouTube, which has its own privacy policy.</p>
+  </div>
+</footer>
+
+<dialog id="vbox" class="vbox" aria-labelledby="vtitle">
+  <div class="vbox-in">
+    <div class="vbox-h"><p id="vtitle"></p><button type="button" class="vclose" aria-label="Close video">×</button></div>
+    <div class="vframe" id="vframe"></div>
+  </div>
+</dialog>
+
+<div class="dock" aria-label="Rotation summary">
+  <p id="dock" aria-live="polite"></p>
+  <div class="acts"><button type="button" data-undo>Undo</button><button type="button" data-redo>Redo</button></div>
+</div>
+<p class="toast" id="toast" role="status" hidden></p>
+<dialog id="pick" aria-label="Picker"></dialog>
+
+<template id="about-tpl">
+<section class="page">
+  <div class="sh"><div><h1>How it works</h1><p>Everything is calculated in your browser with the game's published damage formulas. Percentages are used as decimals, so 46.6% is 0.466.</p></div></div>
+  <div class="notes">
+    <div><h3>Using it</h3><p>Pick up to four characters, or import your real builds from a GOOD file (Genshin Optimizer, Inventory Kamera, Irminsul). For each, set level, constellation, talent levels, weapon and artifacts. Stats are computed from the game's own growth curves, like the character screen.</p><p>Press Estimate my rotation for a quick rough DPS, then refine it: add hits from each character's real talents, set how many times each lands, and pick reactions. Multipliers follow your talent level, including +3 levels from constellations.</p></div>
+    <div><h3>Tools that help you decide</h3><p>The damage sheet shows what every talent hit does with your build. What to improve ranks the next substat roll by DPS gained, and Find the best main stats tries all 210 sands, goblet and circlet combinations. Pin a DPS to see how each change compares, and save as many teams as you like.</p></div>
+    <div><h3>The rough estimate</h3><p>It assumes each burst once per rotation, skills on cooldown, lasting effects at about one hit per second, and normal-attack combos for the on-field character in the time left. It's a starting point. Characters whose damage comes from special states, such as charged attacks in a skill stance, need their counts adjusted.</p></div>
+    <div><h3>Team buffs</h3><p>Common set and weapon buffs, plus buffs from Bennett, Kujou Sara, Mona, Furina, Kazuha, Sucrose, Nahida and Zhongli, which use that character's real stats and talent levels when they're in your team. Anything else goes under each character's Buffs.</p></div>
+    <div><h3>Constellations and weapon passives</h3><p>The calculator reads the text of your unlocked constellations and of your weapon's passive at its refinement, and applies the plain bonuses it finds: ATK, HP, DEF, CRIT, Elemental Mastery, DMG Bonus by element or attack type, enemy RES decreases, and ATK from Max HP or Energy Recharge. It assumes each effect is active with full stacks, so untick any that aren't on the build page. Effects with a rare trigger, such as near death, start unticked.</p><p>Bespoke mechanics like extra hits, Bond of Life or cooldown changes aren't stat bonuses, so they're left out, along with bonuses for one named move or reaction. Add those under Extra buffs.</p></div>
+    <div><h3>What you add yourself</h3><p>Character passives and 4-piece set effects depend on timing and uptime, so you turn on the ones that are active under Buffs and enemy. Their full text is shown on each character page and next to your set.</p><p>Hit timing, internal cooldowns and elemental gauge are set by your counts. Split a hit into two rows when only some of its hits react.</p></div>
+    <div><h3>Talent hits</h3><p>DMG = (Σ talent % × stat × Base DMG Multiplier + flat DMG) × (1 + DMG Bonus − enemy DMG Reduction) × (1 + Elevation) × DEF multiplier × RES multiplier × CRIT multiplier × amplifying multiplier.</p><p>Average CRIT multiplier = 1 + CRIT Rate × CRIT DMG, with CRIT Rate held between 0% and 100%.</p></div>
+    <div><h3>DEF and RES</h3><p>DEF multiplier = (character Lv + 100) ÷ ((character Lv + 100) + (enemy Lv + 100) × (1 − DEF reduction) × (1 − DEF ignored)). DEF reduction stops at 90%.</p><p>RES multiplier = 1 − RES ÷ 2 below 0%, 1 − RES from 0% to 75%, and 1 ÷ (4 × RES + 1) at 75% or more.</p></div>
+    <div><h3>Vaporize and Melt</h3><p>Multiplier = 2 (Hydro on Pyro, Pyro on Cryo) or 1.5 (Pyro on Hydro, Cryo on Pyro) × (1 + 2.78 × EM ÷ (EM + 1400) + reaction bonus).</p></div>
+    <div><h3>Aggravate and Spread</h3><p>Adds 1.15 (Aggravate) or 1.25 (Spread) × level multiplier × (1 + 5 × EM ÷ (EM + 1200) + reaction bonus) to the hit's base damage, before DMG Bonus, DEF and RES.</p></div>
+    <div><h3>Transformative reactions</h3><p>DMG = (coefficient × level multiplier × (1 + 16 × EM ÷ (EM + 2000) + reaction bonus) + reaction flat DMG) × RES multiplier. No DEF, no normal DMG Bonus, and no crits unless a talent gives fixed reaction crit.</p><p>Coefficients: Burning 0.25, Swirl 0.6, Superconduct 1.5, Electro-Charged 2, Bloom 2, Overloaded 2.75, Burgeon 3, Hyperbloom 3, Shattered 3. Swirl and Burning can go on to Vaporize, Melt or Aggravate.</p></div>
+    <div><h3>Lunar and Stellar hits</h3><p>DMG = (coefficient × talent % × stat × Base DMG Multiplier × (1 + Reaction Base DMG Bonus) × (1 + 6 × EM ÷ (EM + 2000) + reaction bonus) + reaction flat DMG) × (1 + Elevation) × RES × CRIT. No DEF.</p><p>Coefficients: Lunar-Charged 3, Lunar-Crystallize 1.6, Lunar-Bloom 1, Stellar Swirl 1, Stellar-Conduct 1 with no recorded hits, else 1.4 + 0.05 per recorded hit (up to 12).</p></div>
+    <div><h3>Lunar and Stellar reactions</h3><p>Each character who applied an element gets their own damage with their own level, EM and CRIT. The results are ranked and weighted 60%, 30%, 5% and 5%. The average checks every crit combination, so it is exact.</p><p>Coefficients: Lunar-Charged 3, Lunar-Crystallize 1.6, Stellar Swirl 0.75 (initial), 2 (Lv. 1) or 3 (Lv. 2).</p></div>
+    <div><h3>Sources</h3><p>Formulas: Genshin Impact Wiki, <a href="https://genshin-impact.fandom.com/wiki/Damage">Damage</a> and <a href="https://genshin-impact.fandom.com/wiki/Elemental_Reaction/Level_Scaling">Level Scaling</a>, checked 20 December 2026. Level multipliers for Lv. 91–94 and 96–99 come from the datamined table in the genshin-calc-core library.</p><p>Game data and images: <a href="https://gi.yatta.moe/">Project Amber</a>, loaded live, so new characters appear when it adds them.</p></div>
+  </div>
+</section>
+</template>
+
+<noscript><p class="band">This calculator needs JavaScript turned on.</p></noscript>
+<script src="js/calc.js?v=19"></script>
+<script src="js/data.js?v=41"></script>
+<script src="js/app.js?v=53"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module" src="js/intro3d.js?v=44"></script>
+</body>
+</html>

@@ -1,0 +1,189 @@
+{
+  "version": "2.0.0",
+  "notes": [
+    "weapon pages",
+    "constellations and refinements now change damage",
+    "official trailers and endgame guides"
+  ],
+  "maintenance": {
+    "on": false,
+    "message": "",
+    "until": ""
+  },
+  "videos": {
+    "hero": "v-8PXQzDsRg",
+    "gallery": [
+      {
+        "id": "v-8PXQzDsRg",
+        "title": "Version 7.3 \"The World She Loves\" trailer"
+      },
+      {
+        "id": "sjFzNk_wbEM",
+        "title": "Character trailer: Anastasya, \"Dawnbreak\""
+      },
+      {
+        "id": "FKS98trxNgM",
+        "title": "Character trailer: Danica, \"Whirling Anchorblade\""
+      },
+      {
+        "id": "9OHKzmmq2e8",
+        "title": "Character trailer: Mitya, \"Everything's in Order\""
+      },
+      {
+        "id": "DBgFuu5Lrww",
+        "title": "Character trailer: Vesna, \"Spring Morning Dance\""
+      },
+      {
+        "id": "6gFCnMLSw-Y",
+        "title": "Version 7.2 \"Hour of Ruin\" trailer"
+      }
+    ],
+    "characters": {
+      "Aino": "POc2ByGpsW0",
+      "Albedo": "A3U51KyZLxE",
+      "Alhaitham": "6XbHqN8Cs60",
+      "Aloy": "NQBk9S1fpcw",
+      "Alyosha": "h6fP4pv6sIo",
+      "Anastasya": "sjFzNk_wbEM",
+      "Arataki Itto": "iXeJ94AFZDw",
+      "Arlecchino": "TnYFVP3c_bs",
+      "Baizhu": "HtiJkMsNtHg",
+      "Bennett": "tW8EDwoW80k",
+      "Candace": "-n5ZlOtLzKU",
+      "Charlotte": "MDgHVVPqVmU",
+      "Chasca": "dRbFN8hrCLs",
+      "Chevreuse": "J7gnFCdZNmU",
+      "Chiori": "lFlgRCLUYNY",
+      "Citlali": "aac4tq2Y7MQ",
+      "Clorinde": "lXcn3yr7VQ4",
+      "Collei": "J-nGm9BmKtE",
+      "Columbina": "WsYsNoNjbaw",
+      "Cyno": "J9WuPBOC_S8",
+      "Dahlia": "KKAZiyeTUQQ",
+      "Danica": "FKS98trxNgM",
+      "Dehya": "AKDz1h2871E",
+      "Diona": "9cti_Dwd3Hc",
+      "Dori": "P08q5Y7r9Z4",
+      "Durin": "MOkyO-PYAGY",
+      "Emilie": "bSCzO5pcp0w",
+      "Escoffier": "1yMiRtdOVmM",
+      "Eula": "Go7SeJ-yOL4",
+      "Faruzan": "0grd767X4Jg",
+      "Fischl": "3VtfVPCbNzk",
+      "Flins": "bxya0iOjQMk",
+      "Freminet": "mdFtOZNcj9Y",
+      "Furina": "EN79SfbcvIE",
+      "Gaming": "QQpPDeqUxrg",
+      "Ganyu": "FHRXP8ceeBU",
+      "Gorou": "O9Z96Mg-pk0",
+      "Hu Tao": "qrH9vMZBwAk",
+      "Iansan": "e1F-tQKeuOw",
+      "Ifa": "sQrF4WV942k",
+      "Illuga": "qoF5VjO0_iE",
+      "Ineffa": "s-n9weZtcN0",
+      "Jahoda": "5nQUNbAvCGE",
+      "Kachina": "uKr_9h79yf0",
+      "Kaedehara Kazuha": "zif0Lmhrivc",
+      "Kaeya": "M2blSYJ6hrE",
+      "Kamisato Ayaka": "5RCsr1Y8UZA",
+      "Kamisato Ayato": "KxMs7IsSTgs",
+      "Kaveh": "MciOgsEOHZM",
+      "Keqing": "rPLh5QAedUE",
+      "Kinich": "dz0w5JRG3jY",
+      "Kirara": "hkUFz8n4rUU",
+      "Klee": "C_duDk5e8yU",
+      "Kujou Sara": "RPAoXtU5Kgg",
+      "Kuki Shinobu": "13fviLTc0Aw",
+      "Lan Yan": "4pvAszQHJvc",
+      "Lauma": "CpWtxWvbOK0",
+      "Layla": "mXFg0bsuvcs",
+      "Linnea": "G3VvCIa-jB0",
+      "Lohen": "PYA-iyy2fxA",
+      "Lynette": "0b_9wOmgiIA",
+      "Lyney": "InFM4OvLbxk",
+      "Mavuika": "fd5vxULcZYw",
+      "Mika": "U8EWojkDwPc",
+      "Mitya": "9OHKzmmq2e8",
+      "Mona": "QUioSVENXcI",
+      "Mualani": "lmZvYv-pQVk",
+      "Nahida": "dpZhGzZ3hNc",
+      "Navia": "o1EEvbQXe6Y",
+      "Nefer": "jcFd1qbRg_I",
+      "Neuvillette": "v2QSNQXRSkE",
+      "Nicole": "-8JSKIEGYyo",
+      "Nilou": "P5DeAD_uXE0",
+      "Odette": "eMBXOgXC48M",
+      "Ororon": "cLhXZ_CYuVg",
+      "Prune": "ZtW1XtqT4nw",
+      "Qiqi": "_ndVJlqBYLY",
+      "Raiden Shogun": "mvrW4aKwAXw",
+      "Rosaria": "KJwOW1zS8UM",
+      "Sandrone": "x4YPOr0fGYo",
+      "Sangonomiya Kokomi": "fVf0RB3nvOU",
+      "Sayu": "PXp8qKZeHeY",
+      "Sethos": "XmmoxwtnERU",
+      "Shenhe": "piiSGbsxMRQ",
+      "Shikanoin Heizou": "mp-u0LmUikU",
+      "Sigewinne": "_QusNJbJK7I",
+      "Skirk": "IWa3Xvn2MhQ",
+      "Thoma": "HPoeE5PRWTw",
+      "Tighnari": "oSSCRUmaquo",
+      "Valeriy": "vtOodOYxzp0",
+      "Varesa": "vgdhWQ5aL0s",
+      "Varka": "_Q-i5CA0ogM",
+      "Venti": "TSsWsCdiiPI",
+      "Vesna": "DBgFuu5Lrww",
+      "Vodyanitsa": "8Ty-Btue6OI",
+      "Wanderer": "NHEE_-87mNE",
+      "Wriothesley": "kdQOis0VRoo",
+      "Xiangling": "TvqGRUWm8qE",
+      "Xianyun": "4vlTklgTWaQ",
+      "Xiao": "sjozpa9DsZU",
+      "Xilonen": "5KxK37KN7Hk",
+      "Xinyan": "MXSgda3ySTg",
+      "Yae Miko": "4yFiBhNIWYo",
+      "Yanfei": "y43rmAQ-l_M",
+      "Yaoyao": "JTVQdw8jDp0",
+      "Yelan": "MDpYYzMvnHI",
+      "Yoimiya": "dn8etqEPtFg",
+      "Yumemizuki Mizuki": "Qsu1tKL16Do",
+      "Yun Jin": "YxIa114Od84",
+      "Zhongli": "4oBpaBEMBIM",
+      "Zibai": "6iE9Gwiuz3E"
+    }
+  },
+  "endgame": [
+    {
+      "title": "Spiral Abyss",
+      "search": "genshin impact spiral abyss guide",
+      "videos": [
+        {
+          "id": "3iXlSzOjAhg",
+          "title": "How to beat the 7.3 Spiral Abyss, F2P guide",
+          "by": "Mr. Mondstadt"
+        },
+        {
+          "id": "8wDAPVY8QvA",
+          "title": "7.2 Spiral Abyss guide",
+          "by": "Watchful"
+        }
+      ]
+    },
+    {
+      "title": "Stygian Onslaught",
+      "search": "genshin impact stygian onslaught",
+      "videos": [
+        {
+          "id": "CAoqzr9gxeU",
+          "title": "7.2 Dire Stygian Onslaught",
+          "by": "Mayaona"
+        },
+        {
+          "id": "tmjCi0NRQPk",
+          "title": "C0R1 Dire, 7.2 Stygian Onslaught",
+          "by": "San"
+        }
+      ]
+    }
+  ]
+}

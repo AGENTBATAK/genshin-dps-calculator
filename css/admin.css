@@ -1,0 +1,42 @@
+/* Admin page: a plain, dense editor on the site's theme. */
+body.admin{padding-bottom:84px}
+.ad-top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:12px max(3vw,16px);background:rgba(30,33,44,.96);border-bottom:1px solid var(--line);backdrop-filter:blur(6px)}
+.ad-top .brand{font-weight:800;color:var(--cream);text-decoration:none;font-size:17px}
+.ad-tag{font-size:12px;font-weight:800;color:var(--ink);background:var(--gold);border-radius:999px;padding:2px 10px}
+.ad-top .btn{margin-left:auto}
+.ad-main{max-width:980px;margin:0 auto;padding:22px max(3vw,16px);display:grid;gap:18px}
+.ad-main h2{font-size:20px}
+.ad-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ad-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.ad-grid .wide{grid-column:1/-1}
+.ad-row{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+.ad-row .f{flex:1;min-width:200px}
+.admin input,.admin textarea{width:100%;font:inherit;font-size:14.5px;color:var(--cream);background:var(--field);border:1px solid var(--line2);border-radius:10px;padding:9px 12px}
+.admin textarea{resize:vertical}
+.admin input:focus-visible,.admin textarea:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.admin input.bad{border-color:#e0705a;background:#2e1f22}
+.ad-list{display:grid;gap:10px}
+.ad-item{display:grid;gap:10px;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto;align-items:end;padding:10px;border-radius:12px;background:rgba(236,229,216,.035);border:1px solid var(--line)}
+.ad-ch{grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr) auto}
+.ad-eg .ad-item{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,.7fr) auto}
+.ad-eg{display:grid;gap:10px;padding:12px;border-radius:14px;border:1px solid var(--line);margin-top:10px}
+.ad-ops{display:flex;gap:6px}
+.vf{display:grid;gap:6px}
+.vf-prev{display:flex;align-items:center;gap:10px;font-size:13px}
+.ad-th{width:112px;height:63px;object-fit:cover;border-radius:8px;background:var(--bg3)}
+.ad-th.none{display:grid;place-items:center;font-size:12px;color:var(--muted)}
+.vf-prev a{color:var(--gold)}
+.pill{font-size:13px;font-weight:800;padding:4px 12px;border-radius:999px;background:var(--bg3);color:var(--muted)}
+.pill.on{background:#5a2b22;color:#ffd1c2}
+.ad-status{font-size:14px;font-weight:700;min-height:1.4em}
+.ad-status[data-kind="ok"]{color:#9fe0a8}
+.ad-status[data-kind="warn"]{color:#ffb4a0}
+.ad-steps{padding-left:20px;display:grid;gap:4px;color:var(--muted);font-size:14px}
+.ad-steps a{color:var(--gold)}
+#json{max-height:420px;overflow:auto;font-size:12.5px;background:var(--field);padding:12px;border-radius:10px;white-space:pre}
+.ad-bar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:12px max(3vw,16px);background:rgba(30,33,44,.97);border-top:1px solid var(--line)}
+#dirty{margin-right:auto;font-size:14px;color:var(--muted);font-weight:700}
+#dirty.on{color:var(--gold)}
+code{font-size:.92em;background:var(--bg3);padding:1px 6px;border-radius:6px}
+@media(max-width:700px){.ad-item,.ad-ch,.ad-eg .ad-item{grid-template-columns:1fr}.ad-ops{justify-content:flex-end}}
+.admin input[type=checkbox]{width:18px;height:18px;padding:0;flex:none;accent-color:var(--gold)}

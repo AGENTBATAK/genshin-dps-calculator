@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin · Genshin DPS Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=53">
+<link rel="stylesheet" href="css/admin.css?v=2">
+</head>
+<body class="admin">
+<header class="ad-top">
+  <a class="brand" href="./">Genshin DPS Calculator</a><span class="ad-tag">Admin</span>
+  <a class="btn sec sm" href="./" target="_blank" rel="noopener">Open the site</a>
+</header>
+
+<main class="ad-main">
+  <section class="card" id="sec-gh">
+    <h2>Connect to GitHub</h2>
+    <p class="note">Saving commits <code>site.json</code> to your repository, and the live site picks it up within about a minute. The token stays in this browser and is only ever sent to GitHub. Without one you can still edit and download the file.</p>
+    <div class="ad-grid">
+      <label class="f"><span>Owner (your GitHub name)</span><input id="gh-owner" autocomplete="off" spellcheck="false" value="AGENTBATAK"></label>
+      <label class="f"><span>Repository</span><input id="gh-repo" autocomplete="off" spellcheck="false" value="genshin-dps-calculator"></label>
+      <label class="f"><span>Branch</span><input id="gh-branch" autocomplete="off" spellcheck="false" value="main"></label>
+      <label class="f"><span>File</span><input id="gh-path" autocomplete="off" spellcheck="false" value="site.json"></label>
+      <label class="f wide"><span>Access token</span><input id="gh-token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+    </div>
+    <label class="ck small"><input type="checkbox" id="gh-remember"> Remember the token on this device (don't tick on a shared computer)</label>
+    <div class="acts"><button type="button" class="pri" id="gh-load">Load from GitHub</button><button type="button" class="sec" id="live-load">Load the live file instead</button><button type="button" class="sec" id="gh-forget">Forget token</button></div>
+    <details class="inline"><summary>How to make a token</summary>
+      <ol class="ad-steps">
+        <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token</a>.</li>
+        <li>Under <b>Repository access</b>, choose <b>Only select repositories</b> and pick this site's repository.</li>
+        <li>Under <b>Permissions → Repository permissions</b>, set <b>Contents</b> to <b>Read and write</b>. Nothing else is needed.</li>
+        <li>Set an expiry, generate it, and paste it above. Anyone with this token can change the repository, so keep it private.</li>
+      </ol>
+    </details>
+    <p class="ad-status" id="status" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="card" id="sec-maint">
+    <div class="ad-h"><h2>Maintenance</h2><span class="pill" id="mt-pill">Off</span></div>
+    <label class="f"><span>Message visitors see</span><textarea id="mt-msg" rows="2" placeholder="We're updating the calculator for Version 7.4."></textarea></label>
+    <div class="ad-row"><label class="f"><span>Back at (your local time, optional)</span><input id="mt-until" type="datetime-local"></label>
+      <div class="acts"><button type="button" class="sec sm" data-add="30">+30 min</button><button type="button" class="sec sm" data-add="60">+1 h</button><button type="button" class="sec sm" data-add="120">+2 h</button><button type="button" class="sec sm" data-add="0">Clear</button></div></div>
+    <div class="acts"><button type="button" class="pri" id="mt-start">Start maintenance now</button><button type="button" class="sec" id="mt-end">End maintenance now</button></div>
+    <p class="note">These two buttons save straight away. With GitHub connected, visitors see the change within about a minute.</p>
+  </section>
+
+  <section class="card" id="sec-ver">
+    <h2>Version and update notes</h2>
+    <div class="ad-row"><label class="f"><span>Version</span><input id="ver" spellcheck="false"></label><button type="button" class="sec" id="ver-bump">Next version</button></div>
+    <label class="f"><span>What's new (one per line, shown once to returning visitors)</span><textarea id="notes" rows="3"></textarea></label>
+    <p class="note">Changing the version makes anyone with the site open see "Version … is ready. Refresh to update."</p>
+  </section>
+
+  <section class="card" id="sec-hero">
+    <h2>Landing page trailer</h2>
+    <p class="note">Plays muted behind the headline. Use an official Genshin Impact trailer.</p>
+    <div class="vid-in" id="hero"></div>
+  </section>
+
+  <section class="card" id="sec-gallery">
+    <div class="ad-h"><h2>Trailer gallery</h2><button type="button" class="sec sm" id="gal-add">Add a trailer</button></div>
+    <div class="ad-list" id="gallery"></div>
+  </section>
+
+  <section class="card" id="sec-chars">
+    <div class="ad-h"><h2>Character intro videos</h2><button type="button" class="sec sm" id="ch-add">Add a character</button></div>
+    <p class="note" id="ch-count"></p>
+    <label class="f"><span>Find a character</span><input id="ch-q" type="search" placeholder="Name" autocomplete="off"></label>
+    <div class="ad-list" id="chars"></div>
+    <datalist id="charnames"></datalist>
+  </section>
+
+  <section class="card" id="sec-eg">
+    <div class="ad-h"><h2>Endgame guides (footer)</h2><button type="button" class="sec sm" id="eg-add">Add a section</button></div>
+    <div id="endgame"></div>
+  </section>
+
+  <details class="card" id="sec-json"><summary>Preview site.json</summary><pre id="json"></pre></details>
+</main>
+
+<div class="ad-bar">
+  <span id="dirty">No changes</span>
+  <button type="button" class="sec" id="dl">Download site.json</button>
+  <button type="button" class="pri" id="save">Save to GitHub</button>
+</div>
+
+<script src="js/admin.js?v=1"></script>
+</body>
+</html>

@@ -1,0 +1,2049 @@
+// Page code: state, views and events.
+(function () {
+  'use strict';
+  const C = window.GC, D = window.GD;
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const num = C.num, clamp = C.clamp;
+  const uid = () => Math.random().toString(36).slice(2, 10);
+  const fmt = n => Number.isFinite(n) ? Math.round(n).toLocaleString() : '0';
+  const fmt1 = n => Number.isFinite(n) ? n.toLocaleString(undefined, { maximumFractionDigits: 1 }) : '0';
+  const pct = x => (Number.isFinite(x) ? x * 100 : 0).toLocaleString(undefined, { maximumFractionDigits: 1 }) + '%';
+  const ELV = e => `var(--${String(e || 'physical').toLowerCase()})`;
+  const ELS = C.ELS, CEL = ELS.slice(0, 7);
+  const STATE_KEY = 'gdps:state:v2';
+  const STATN = { atk: 'ATK', hp: 'Max HP', def: 'DEF', em: 'EM' };
+  const CATS = [['na', 'Normal Attack'], ['ca', 'Charged Attack'], ['plunge', 'Plunging Attack'], ['skill', 'Elemental Skill'], ['burst', 'Elemental Burst'], ['other', 'Other']];
+  const KINDS = [['talent', 'Talent hit'], ['trans', 'Transformative reaction'], ['lsd', 'Lunar or Stellar hit'], ['lsi', 'Lunar or Stellar reaction (team)']];
+  const BUFF_KEYS = [['atkP', 'ATK %'], ['atk', 'Flat ATK'], ['hpP', 'HP %'], ['hp', 'Flat HP'], ['defP', 'DEF %'], ['def', 'Flat DEF'], ['em', 'Elemental Mastery'],
+    ['cr', 'CRIT Rate %'], ['cd', 'CRIT DMG %'], ['ele', 'Own element DMG Bonus %'], ['Physical', 'Physical DMG Bonus %'], ['all', 'DMG Bonus % on every hit'],
+    ['na', 'Normal Attack DMG %'], ['ca', 'Charged Attack DMG %'], ['plunge', 'Plunging Attack DMG %'], ['skill', 'Elemental Skill DMG %'], ['burst', 'Elemental Burst DMG %'], ['cca', 'Charged Attack CRIT Rate %']];
+  const SUB_KEYS = [['cr', 'CRIT Rate %'], ['cd', 'CRIT DMG %'], ['atkP', 'ATK %'], ['atk', 'Flat ATK'], ['hpP', 'HP %'], ['hp', 'Flat HP'], ['defP', 'DEF %'], ['def', 'Flat DEF'], ['em', 'Elemental Mastery'], ['er', 'Energy Recharge %']];
+  const SLOTN = { na: 'Normal Attack', sk: 'Elemental Skill', bu: 'Elemental Burst', alt: 'Alternate sprint' };
+
+  // ---------- state ----------
+  const MEMBER = i => ({
+    id: 'm' + i, aid: '', lv: '90/90', t: { na: 9, sk: 9, bu: 9 }, con: 0, inf: false, w: { id: '', lv: '90/90', r: 1 },
+    a: { s1: '', s2: '', mode: '4', sands: 'atkP', goblet: 'ele', circlet: 'cr', q: 'mid', sub: { cr: 20, cd: 40, atkP: 10, atk: 30, hpP: 5, hp: 250, defP: 5, def: 20, em: 40, er: 10 }, mv: {} },
+    b: Object.fromEntries(BUFF_KEYS.map(k => [k[0], 0])),
+    fx: {}   // effects read from constellation and weapon text that the user switched on or off
+  });
+  const PIECES = ['flower', 'plume', 'sands', 'goblet', 'circlet'];
+  // Artifact substat quality presets, counted in average 5★ rolls. "m" rolls go to the stat the character scales with.
+  const QUAL = {
+    none: { label: 'No substats', cr: 0, cd: 0, m: 0, er: 0, em: 0, flat: 0 },
+    low: { label: 'Starter (about 10 good rolls)', cr: 3, cd: 3, m: 2, er: 1, em: 0, flat: 1 },
+    mid: { label: 'Good (about 20 good rolls)', cr: 5, cd: 6, m: 4, er: 2, em: 1, flat: 2 },
+    high: { label: 'Excellent (about 30 good rolls)', cr: 8, cd: 10, m: 6, er: 3, em: 1, flat: 2 }
+  };
+  const QOPTS = Object.entries(QUAL).map(([k, v]) => [k, v.label]).concat([['custom', 'My exact numbers']]);
+  const cleanMv = mv => { const o = {}; if (mv && typeof mv === 'object') PIECES.forEach(p => { const v = parseFloat(mv[p]); if (Number.isFinite(v)) o[p] = v; }); return o; };
+
+  // Common team buffs. fx returns stat adds in internal units (fractions for %, plain numbers for flat) or {shred}.
+  const QB = [
+    { id: 'nob', name: 'Noblesse Oblige (4-piece)', note: 'Party ATK +20% after the wearer uses their burst.', party: true, fx: () => ({ atkP: 0.2 }) },
+    { id: 'mill', name: 'Tenacity of the Millelith (4-piece)', note: "Party ATK +20% after the wearer's skill hits.", party: true, fx: () => ({ atkP: 0.2 }) },
+    { id: 'inst', name: 'Instructor (4-piece)', note: 'Party Elemental Mastery +120 after the wearer triggers a reaction.', party: true, fx: () => ({ em: 120 }) },
+    { id: 'ttds', name: 'Thrilling Tales of Dragon Slayers', note: 'The character who comes in next gets ATK +24% to +48% (R1 to R5).', one: true, ref: true, fx: q => ({ atkP: [0.24, 0.3, 0.36, 0.42, 0.48][q.r - 1] || 0.24 }) },
+    { id: 'petra', name: 'Archaic Petra (4-piece)', note: 'Party +35% DMG for the element of the crystallize shard picked up.', party: true, el: ['Pyro', 'Hydro', 'Electro', 'Cryo'], fx: q => ({ [q.el]: 0.35 }) },
+    { id: 'vv', name: 'Viridescent Venerer (4-piece)', note: 'Enemy RES −40% to the swirled element.', el: ['Pyro', 'Hydro', 'Electro', 'Cryo'], fx: q => ({ shred: { [q.el]: 40 } }) },
+    { id: 'deep', name: 'Deepwood Memories (4-piece)', note: 'Enemy Dendro RES −30% after the wearer hits with Dendro.', fx: () => ({ shred: { Dendro: 30 } }) },
+    { id: 'zl', who: '10000030', name: "Zhongli's Jade Shield", note: 'Enemy RES −20% to every element while shielded characters attack.', fx: () => ({ shred: Object.fromEntries(ELS.map(e => [e, 20])) }) },
+    { id: 'ben', who: '10000032', name: 'Bennett: Fantastic Voyage', note: "Flat ATK = Bennett's base ATK (character + weapon) × his burst's ATK Bonus Ratio, +20% of base ATK at C1.", one: true,
+      fx: (q, x) => { const t = x.c.talents.find(s => s.slot === 'bu'); const r = D.talentNum(t, /ATK Bonus Ratio/i, effLv(x.m, x.c, 'bu')) + (x.m.con >= 1 ? 0.2 : 0); return { atk: x.ms.base.atk * r }; } },
+    { id: 'sara', who: '10000056', name: 'Kujou Sara: Tengu Juurai', note: "Flat ATK = Sara's base ATK × her skill's ATK Bonus Ratio.", one: true,
+      fx: (q, x) => { const t = x.c.talents.find(s => s.slot === 'sk'); return { atk: x.ms.base.atk * D.talentNum(t, /ATK Bonus Ratio/i, effLv(x.m, x.c, 'sk')) }; } },
+    { id: 'mona', who: '10000041', name: 'Mona: Omen', note: "Party DMG Bonus from Mona's burst while Omen lasts.", party: true,
+      fx: (q, x) => ({ all: D.talentNum(x.c.talents.find(s => s.slot === 'bu'), /^DMG Bonus$/i, effLv(x.m, x.c, 'bu')) }) },
+    { id: 'furina', who: '10000089', name: 'Furina: Let the People Rejoice', note: 'Party DMG Bonus at maximum Fanfare (300, or 400 from C1).', party: true,
+      fx: (q, x) => ({ all: (x.m.con >= 1 ? 400 : 300) * D.talentNum(x.c.talents.find(s => s.slot === 'bu'), /Fanfare to DMG Increase/i, effLv(x.m, x.c, 'bu')) }) },
+    { id: 'kazuha', who: '10000047', name: 'Kazuha: Poetics of Fuubutsu', note: "Party +0.04% DMG per point of Kazuha's Elemental Mastery for the swirled element.", party: true, el: ['Pyro', 'Hydro', 'Electro', 'Cryo'],
+      fx: (q, x) => ({ [q.el]: 0.0004 * x.ms.st.em }) },
+    { id: 'sucrose', who: '10000043', name: 'Sucrose: Mollis Favonius', note: "Everyone except Sucrose gets Elemental Mastery equal to 20% of hers.", party: true, notSelf: true,
+      fx: (q, x) => ({ em: 0.2 * x.ms.st.em }) },
+    { id: 'nahida', who: '10000073', name: 'Nahida: Compassion Illuminated', note: "Elemental Mastery equal to 25% of the party's highest EM (max 250) for the character in her burst field.", one: true,
+      fx: (q, x) => ({ em: Math.min(250, 0.25 * Math.max(0, ...Object.values(x.all).filter(Boolean).map(s => s.st.em))) }) }
+  ];
+  const ENEMY = () => ({ lvl: 100, dr: 0, di: 0, red: 0, res: Object.fromEntries(ELS.map(e => [e, 10])), shred: Object.fromEntries(ELS.map(e => [e, 0])) });
+  const RESO = () => ({ Pyro: true, Hydro: true, Cryo: false, Geo: false, Dendro: 50 });
+  const HIT = (kind, c) => ({
+    id: uid(), kind, c: c || '', n: 1, name: '', src: '', el: 'Pyro', cat: 'na', atk: kind === 'talent' || kind === 'lsd' ? 100 : 0, hp: 0, def: 0, em: 0,
+    bonus: 0, cr: 0, cd: 0, flat: 0, bm: 100, elev: 0, ign: 0, rx: 'none', rxb: 0, type: '', sel: 'Hydro', chain: 'none', cb: 0, tcr: 0, tcd: 0, bb: 0, rf: 0, rec: 0, co: {}
+  });
+  const BLANK = () => ({ v: 2, time: 20, sel: 0, field: '', rot: 'auto', ov: {}, team: [0, 1, 2, 3].map(MEMBER), reso: RESO(), enemy: ENEMY(), hits: [], qb: {} });
+
+  function fill(o, t) {
+    const x = Array.isArray(t) ? [] : {};
+    for (const k in t) {
+      const v = o == null ? undefined : o[k];
+      if (typeof t[k] === 'number') x[k] = num(v, t[k]);
+      else if (typeof t[k] === 'string') x[k] = v == null ? t[k] : String(v).slice(0, 80);
+      else if (typeof t[k] === 'boolean') x[k] = v == null ? t[k] : !!v;
+      else if (t[k] && typeof t[k] === 'object') x[k] = fill(v && typeof v === 'object' ? v : {}, t[k]);
+      else x[k] = t[k];
+    }
+    return x;
+  }
+  const cleanId = v => String(v == null ? '' : v).replace(/[^a-z0-9-]/gi, '').slice(0, 24);
+  const cleanFx = o => { const r = {}; if (o && typeof o === 'object') for (const k in o) if (/^(?:c[1-6]|w)-\d{1,2}$/.test(k)) r[k] = !!o[k]; return r; };
+  function norm(d) {
+    if (!d || typeof d !== 'object' || !Array.isArray(d.team)) return null;
+    const s = fill(d, { v: 2, time: 20, sel: 0 });
+    s.sel = clamp(Math.round(s.sel), 0, 3);
+    s.team = [0, 1, 2, 3].map(i => { const t = MEMBER(i); const src = d.team[i] || {}; const m = fill(src, t); m.id = t.id; m.aid = cleanId(m.aid); m.w.id = cleanId(m.w.id); m.a.s1 = cleanId(m.a.s1); m.a.s2 = cleanId(m.a.s2); m.a.mv = cleanMv(src.a && src.a.mv); m.fx = cleanFx(src.fx); return m; });
+    s.field = /^m[0-3]$/.test(String(d.field || '')) ? d.field : '';
+    s.team.forEach((m, i) => {
+      const sa = (d.team[i] || {}).a;
+      if (sa && sa.sub && sa.q == null) m.a.q = 'custom'; // builds saved before quality presets keep their numbers
+      if (m.a.q !== 'custom' && !QUAL[m.a.q]) m.a.q = 'custom';
+    });
+    // Older saved builds have no rotation mode: keep their own rows if they have any.
+    s.rot = d.rot === 'auto' || d.rot === 'custom' ? d.rot : (Array.isArray(d.hits) && d.hits.length ? 'custom' : 'auto');
+    s.ov = {};
+    if (d.ov && typeof d.ov === 'object') for (const k in d.ov) {
+      const key = String(k).replace(/[^\w.|-]/g, '').slice(0, 60), o = d.ov[k] || {};
+      if (!key) continue;
+      const x = {}; if (o.n != null) x.n = Math.max(0, num(o.n)); if (typeof o.rx === 'string') x.rx = o.rx.replace(/\W/g, '').slice(0, 12);
+      s.ov[key] = x;
+    }
+    s.qb = {};
+    if (d.qb && typeof d.qb === 'object') for (const k in d.qb) {
+      if (!QB.some(x => x.id === k)) continue;
+      const q = d.qb[k] || {};
+      s.qb[k] = { on: !!q.on, to: /^m[0-3]$/.test(String(q.to || '')) ? q.to : '', el: ELS.includes(q.el) ? q.el : 'Pyro', r: clamp(Math.round(num(q.r, 1)), 1, 5) };
+    }
+    s.reso = fill(d.reso, RESO());
+    s.enemy = fill(d.enemy, ENEMY());
+    s.hits = (Array.isArray(d.hits) ? d.hits : []).slice(0, 200).map(h => {
+      const x = fill(h, HIT('talent'));
+      x.id = cleanId(h && h.id).replace(/-/g, '') || uid();
+      x.c = cleanId(x.c); x.src = String(x.src || '').replace(/[^\w.-]/g, '').slice(0, 40);
+      if (!KINDS.some(k => k[0] === x.kind)) x.kind = 'talent';
+      if (!ELS.includes(x.el)) x.el = 'Pyro';
+      if (!CATS.some(k => k[0] === x.cat)) x.cat = 'other';
+      x.co = {};
+      if (h && h.co && typeof h.co === 'object') for (const k in h.co) { const id = cleanId(k); if (/^m[0-3]$/.test(id)) x.co[id] = { on: !!(h.co[k] && h.co[k].on), b: num(h.co[k] && h.co[k].b) }; }
+      return x;
+    });
+    return s;
+  }
+
+  // ---------- data ----------
+  let L = null;            // lists
+  const CH = {};           // loaded characters
+  const WP = {};           // loaded weapons
+  let S = null, hist = [], hi = 0, saveT = 0, dockT = 0, msgT = 0;
+  let view = 'calc', arg = '', fromLink = false, advT = 0, lastDps = 0;
+  const sheetRx = {};
+  const openMore = new Set(), openRows = new Set();
+  const summoned = new Set(); // party slots that just got a character, for the arrival animation
+
+  async function ensure(m) {
+    const jobs = [];
+    if (m.aid && !CH[m.aid]) jobs.push(D.loadChar(m.aid).then(c => { CH[m.aid] = c; }).catch(() => { }));
+    if (m.w.id && !WP[m.w.id]) jobs.push(D.loadWeapon(m.w.id).then(w => { WP[m.w.id] = w; }).catch(() => { }));
+    await Promise.all(jobs);
+  }
+  const ensureAll = () => Promise.all(S.team.map(ensure));
+  const charOf = m => m && m.aid ? CH[m.aid] : null;
+  const setById = id => L && L.sets.find(s => s.id === id);
+
+  function effLv(m, c, slot) {
+    let b = slot === 'na' ? m.t.na : slot === 'bu' ? m.t.bu : m.t.sk;
+    b = clamp(Math.round(num(b, 1)), 1, 10);
+    if (slot !== 'alt') {
+      if (m.con >= 3 && c.boost.c3 === slot) b += 3;
+      if (m.con >= 5 && c.boost.c5 === slot) b += 3;
+    }
+    return b;
+  }
+  function findEntry(c, src) {
+    for (const t of c.talents) { const e = t.entries.find(x => x.id === src); if (e) return { t, e }; }
+    return null;
+  }
+  function activeSets(m) {
+    const a = setById(m.a.s1), b = setById(m.a.s2);
+    if (!a) return b && m.a.mode !== '4' ? [b] : [];
+    if (m.a.mode === '4' || m.a.s1 === m.a.s2) return [a];
+    return b ? [a, b] : [a];
+  }
+  function teamEls() { const n = {}; S.team.forEach(m => { const c = charOf(m); if (c) n[c.el] = (n[c.el] || 0) + 1; }); return n; }
+  function reso() {
+    const n = teamEls(), r = S.reso;
+    return { Pyro: n.Pyro >= 2 && r.Pyro, Hydro: n.Hydro >= 2 && r.Hydro, Cryo: n.Cryo >= 2 && r.Cryo, Geo: n.Geo >= 2 && r.Geo, Dendro: n.Dendro >= 2 ? num(r.Dendro, 50) : 0, n };
+  }
+
+  // The stat a character's damage mostly scales with, from their talent hits.
+  function scaleOf(c) {
+    if (c._scale) return c._scale;
+    const n = { atk: 0, hp: 0, def: 0, em: 0 };
+    c.talents.forEach(t => t.entries.forEach(e => e.parts.forEach(p => { n[p.stat] += t.slot === 'na' ? 0.5 : 1; })));
+    c._scale = Object.keys(n).sort((a, b) => n[b] - n[a])[0] || 'atk';
+    return c._scale;
+  }
+  function presetSubs(q, scale) {
+    const p = QUAL[q] || QUAL.mid;
+    const s = { cr: 3.3 * p.cr, cd: 6.6 * p.cd, atkP: 0, atk: 0, hpP: 0, hp: 0, defP: 0, def: 0, em: 19.82 * p.em, er: 5.51 * p.er };
+    if (scale === 'hp') { s.hpP = 4.96 * p.m; s.hp = 253.94 * p.flat; }
+    else if (scale === 'def') { s.defP = 6.2 * p.m; s.def = 19.68 * p.flat; }
+    else if (scale === 'em') { s.em += 19.82 * p.m; s.atk = 16.54 * p.flat; }
+    else { s.atkP = 4.96 * p.m; s.atk = 16.54 * p.flat; }
+    for (const k in s) s[k] = Math.round(s[k] * 10) / 10;
+    return s;
+  }
+  const subsOf = (m, c) => m.a.q === 'custom' || !c ? m.a.sub : presetSubs(m.a.q, scaleOf(c));
+  // Bonuses read from the unlocked constellations and the weapon passive at its refinement (see GD.readEffects).
+  // Each is on unless the user turned it off; ones with a rare trigger (near death, on a kill) start off.
+  function autoFx(m, c) {
+    const list = []; if (!c) return list;
+    (c.cons || []).slice(0, clamp(Math.round(num(m.con)), 0, 6)).forEach((k, i) => D.readEffects(k.desc).forEach((e, j) => list.push({ ...e, id: `c${i + 1}-${j}`, tag: `C${i + 1}` })));
+    const w = WP[m.w.id];
+    if (w && w.type === c.weapon && w.passive) D.readEffects(w.passive.text(clamp(Math.round(num(m.w.r, 1)), 1, 5))).forEach((e, j) => list.push({ ...e, id: `w-${j}`, tag: `R${clamp(Math.round(num(m.w.r, 1)), 1, 5)}` }));
+    list.forEach(e => { const u = m.fx && m.fx[e.id]; e.on = u === undefined ? !e.rare : !!u; });
+    return list;
+  }
+  const FXN = { atkP: 'ATK', hpP: 'Max HP', defP: 'DEF', cr: 'CRIT Rate', cd: 'CRIT DMG', er: 'Energy Recharge', all: 'DMG', allEle: 'Elemental DMG', na: 'Normal Attack DMG', ca: 'Charged Attack DMG', plunge: 'Plunging Attack DMG', skill: 'Elemental Skill DMG', burst: 'Elemental Burst DMG', cca: 'Charged Attack CRIT Rate' };
+  const fxLabel = (e, c) => e.k === 'shred' ? `Enemy ${/Elemental/.test(e.el) ? 'Elemental' : e.el} RES −${fmt1(e.v)}%`
+    : e.k === 'conv' ? (e.from === 'hp' ? `ATK + ${fmt1(e.v * 100)}% of Max HP` : `ATK + ${fmt1(e.v * 100)}% of Energy Recharge above 100% (up to ${fmt1(e.cap * 100)}%)`)
+    : e.k === 'em' ? `Elemental Mastery +${fmt(e.v)}` : `${FXN[e.k] || `${e.k === 'ele' ? c.el : e.k} DMG`} +${fmt1(e.v * 100)}%`;
+  function memberStats(m, R, extra) {
+    const c = charOf(m); if (!c || !L) return null;
+    const [l, p] = D.lvParse(m.lv);
+    const cs = D.charLevelStats(c, L.curves.av, l, p);
+    const acc = { atkP: 0, hpP: 0, defP: 0, atk: 0, hp: 0, def: 0, em: 0, er: 1, cr: 0.05, cd: 0.5, heal: 0, all: 0, na: 0, ca: 0, plunge: 0, skill: 0, burst: 0, cca: 0 };
+    ELS.forEach(e => { acc[e] = 0; });
+    const add = (k, v) => { if (!k || !v) return; if (k === 'ele') k = c.el; acc[k] = (acc[k] || 0) + v; };
+    add(cs.sp, cs.spv);
+    const w = WP[m.w.id]; let ws = null;
+    if (w && w.type === c.weapon) { const [wl, wp] = D.lvParse(m.w.lv, w.maxCap); ws = D.weaponLevelStats(w, L.curves.w, wl, wp); add(ws.sp, ws.spv); }
+    const mv = m.a.mv || {};
+    const mainV = (p, k) => Number.isFinite(mv[p]) ? mv[p] : (D.MAINV[k] != null ? D.MAINV[k] : (ELS.includes(k) ? D.MAINV.ele : 0));
+    add('hp', mainV('flower', 'hp')); add('atk', mainV('plume', 'atk'));
+    ['sands', 'goblet', 'circlet'].forEach(s => add(m.a[s], mainV(s, m.a[s])));
+    const subs = subsOf(m, c);
+    SUB_KEYS.forEach(([k]) => add(k, D.FLAT.has(k) ? num(subs[k]) : num(subs[k]) / 100));
+    activeSets(m).forEach(s => Object.entries(s.bonus).forEach(([k, v]) => add(k, v)));
+    if (R.Pyro) add('atkP', 0.25);
+    if (R.Hydro) add('hpP', 0.25);
+    if (R.Cryo) add('cr', 0.15);
+    if (R.Geo) add('all', 0.15);
+    if (R.Dendro) add('em', R.Dendro);
+    BUFF_KEYS.forEach(([k]) => { const v = num(m.b[k]); if (v) add(k, D.FLAT.has(k) ? v : v / 100); });
+    if (extra) for (const k in extra) add(k, extra[k]);
+    const convs = [];
+    autoFx(m, c).forEach(e => {
+      if (!e.on || e.k === 'shred') return;
+      if (e.k === 'conv') convs.push(e);
+      else if (e.k === 'allEle') ELS.filter(x => x !== 'Physical').forEach(x => add(x, e.v));
+      else add(e.k, e.v);
+    });
+    const baseAtk = cs.atk + (ws ? ws.atk : 0);
+    const st = {
+      lvl: l, el: c.el, atk: baseAtk * (1 + acc.atkP) + acc.atk, hp: cs.hp * (1 + acc.hpP) + acc.hp, def: cs.def * (1 + acc.defP) + acc.def,
+      em: acc.em, cr: acc.cr, cd: acc.cd, er: acc.er, heal: acc.heal, dmg: Object.fromEntries(ELS.map(e => [e, acc[e]])), all: acc.all,
+      cat: { na: acc.na, ca: acc.ca, plunge: acc.plunge, skill: acc.skill, burst: acc.burst }, ccr: { ca: acc.cca }
+    };
+    // conversions use the finished stats: ATK from Max HP (Staff of Homa), ATK from Energy Recharge (Engulfing Lightning)
+    convs.forEach(e => { if (e.from === 'hp') st.atk += e.v * st.hp; else if (e.from === 'er') st.atk += baseAtk * Math.min(e.cap, e.v * Math.max(0, st.er - 1)); });
+    return { st, base: { hp: cs.hp, atk: baseAtk, def: cs.def, catk: cs.atk }, ws, cs, w };
+  }
+  function hitScale(h) {
+    if (h.src) {
+      const m = S.team.find(x => x.id === h.c), c = charOf(m), f = c && findEntry(c, h.src);
+      if (f) { const lv = effLv(m, c, f.t.slot); return { sc: D.entryScale(f.t, f.e, lv), f, lv }; }
+    }
+    return { sc: { atk: h.atk, hp: h.hp, def: h.def, em: h.em }, f: null };
+  }
+  const scaleText = sc => Object.entries(sc).filter(([, v]) => v > 0).map(([k, v]) => `${fmt1(v)}% ${STATN[k]}`).join(' + ') || '0%';
+
+  const filled = () => S.team.filter(m => charOf(m));
+  function defEl() {
+    const n = {}; filled().forEach(m => { const e = charOf(m).el; if (['Pyro', 'Hydro', 'Electro', 'Cryo'].includes(e)) n[e] = (n[e] || 0) + 1; });
+    return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || 'Pyro';
+  }
+  function qbState(d) {
+    const q = S.qb[d.id] || { on: false, to: '', el: '', r: 1 };
+    const ms = filled();
+    const to = ms.some(m => m.id === q.to) ? q.to : (S.field && ms.some(m => m.id === S.field) ? S.field : (ms[0] ? ms[0].id : ''));
+    const el = d.el && d.el.includes(q.el) ? q.el : (d.el ? (d.el.includes(defEl()) ? defEl() : d.el[0]) : '');
+    return { on: !!q.on, to, el, r: clamp(num(q.r, 1), 1, 5) };
+  }
+  function computeAll() {
+    const R = reso();
+    const present = {}; filled().forEach(m => { present[m.aid] = m; });
+    const active = QB.filter(d => (!d.who || present[d.who]) && S.qb[d.id] && S.qb[d.id].on);
+    const extra = {}, shred = {}, info = {};
+    const addX = (mid, obj) => { const x = extra[mid] || (extra[mid] = {}); for (const k in obj) x[k] = (x[k] || 0) + obj[k]; };
+    const pass = () => { const st = {}; S.team.forEach(m => { st[m.id] = memberStats(m, R, extra[m.id]); }); return st; };
+    const applyQB = (d, ctx) => {
+      const q = qbState(d), r = d.fx(q, ctx) || {};
+      if (r.shred) { for (const e in r.shred) shred[e] = (shred[e] || 0) + r.shred[e]; info[d.id] = Object.entries(r.shred).length === ELS.length ? `−${r.shred.Pyro}% RES to all` : Object.entries(r.shred).map(([e, v]) => `−${v}% ${e} RES`).join(', '); return; }
+      const targets = d.party ? filled().filter(m => !(d.notSelf && ctx && ctx.m.id === m.id)).map(m => m.id) : (q.to ? [q.to] : []);
+      targets.forEach(t => addX(t, r));
+      const [k, v] = Object.entries(r)[0] || [];
+      const val = k ? (D.FLAT.has(k) ? `+${fmt(v)} ${k === 'em' ? 'EM' : k.toUpperCase()}` : `+${fmt1(v * 100)}% ${k === 'all' ? 'DMG' : k === 'atkP' ? 'ATK' : k + ' DMG'}`) : '';
+      info[d.id] = val + (d.party ? (d.notSelf ? ' to the others' : ' to the party') : targets[0] ? ` to ${memberName(targets[0])}` : '');
+    };
+    active.filter(d => !d.who || d.id === 'zl').forEach(d => applyQB(d, null));
+    const p1 = pass();
+    active.filter(d => d.who && d.id !== 'zl').forEach(d => { const m = present[d.who]; if (p1[m.id]) applyQB(d, { m, c: charOf(m), ms: p1[m.id], all: p1 }); });
+    const stats = pass();
+    const team = S.team.map(m => ({ id: m.id, st: stats[m.id] && stats[m.id].st })).filter(x => x.st);
+    // Enemy RES decreases read from constellations and weapon passives
+    filled().forEach(m => autoFx(m, charOf(m)).forEach(e => {
+      if (!e.on || e.k !== 'shred') return;
+      (/Elemental/.test(e.el) ? ELS.filter(x => x !== 'Physical') : [e.el]).forEach(x => { shred[x] = (shred[x] || 0) + e.v; });
+    }));
+    const E = JSON.parse(JSON.stringify(S.enemy));
+    if (R.Geo) E.shred.Geo = num(E.shred.Geo) + 20;
+    for (const e in shred) E.shred[e] = num(E.shred[e]) + shred[e];
+    const rows = S.hits.map(h => { const s = hitScale(h); return { h, s, r: C.hit(h, s.sc, team, E) }; });
+    const tot = rows.reduce((a, x) => a + x.r.avg * cnt(x.h), 0);
+    return { R, stats, team, rows, tot, E, info, shred };
+  }
+  // Run computeAll on a modified copy of the build, then put the real build back.
+  function trial(mutate) {
+    const keep = S; S = JSON.parse(JSON.stringify(keep));
+    try { mutate(S); return computeAll(); } finally { S = keep; }
+  }
+  const cnt = h => Math.max(0, num(h.n));
+
+  // ---------- persistence and history ----------
+  function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(STATE_KEY, JSON.stringify(S)); } catch (e) { /* storage full or blocked */ } }, 300); }
+  function commit() {
+    const j = JSON.stringify(S); if (j === hist[hi]) return;
+    hist = hist.slice(0, hi + 1); hist.push(j); if (hist.length > 150) hist.shift(); hi = hist.length - 1;
+    undoBtns(); save();
+  }
+  async function go(i) {
+    if (i < 0 || i >= hist.length) return;
+    hi = i; S = JSON.parse(hist[hi]); save(); await ensureAll(); render();
+  }
+  function undoBtns() { document.querySelectorAll('[data-undo]').forEach(b => { b.disabled = hi <= 0; }); document.querySelectorAll('[data-redo]').forEach(b => { b.disabled = hi >= hist.length - 1; }); }
+  function say(t) { const m = $('#msg'); if (m) m.textContent = t; const d = $('#toast'); if (d) { d.textContent = t; d.hidden = !t; clearTimeout(msgT); msgT = setTimeout(() => { d.hidden = true; }, 5000); } }
+
+  // ---------- small view helpers ----------
+  const fld = (o, k, lab, v, x = '') => `<label class="f"><span>${lab}</span><input id="${o}-${k}" data-o="${o}" data-k="${k}" type="number" inputmode="decimal" step="any" value="${esc(v)}"${x}></label>`;
+  const txt = (o, k, lab, v, ph = '') => `<label class="f wide"><span>${lab}</span><input id="${o}-${k}" data-o="${o}" data-k="${k}" type="text" maxlength="60" autocomplete="off" value="${esc(v)}" placeholder="${esc(ph)}"></label>`;
+  const sel = (o, k, lab, v, opts, cls = '') => `<label class="f ${cls}"><span>${lab}</span><select id="${o}-${k}" data-o="${o}" data-k="${k}" data-r>${opts.map(x => { const [a, l] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(a)}"${String(a) === String(v) ? ' selected' : ''}>${esc(l)}</option>`; }).join('')}</select></label>`;
+  const stars = n => '★'.repeat(n || 0);
+  const img = (src, alt, cls = '') => `<img class="${cls} fade" src="${esc(src)}" alt="${esc(alt)}" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'">`;
+  // Images fade in once they've loaded instead of popping in half-drawn.
+  const shown = i => { if (i.classList.contains('fade')) i.classList.add('ok'); };
+  document.addEventListener('load', e => { if (e.target.tagName === 'IMG') shown(e.target); }, true);
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => {
+    if (n.nodeType !== 1) return;
+    (n.tagName === 'IMG' ? [n] : n.querySelectorAll('img.fade')).forEach(i => { if (i.complete && i.naturalWidth) shown(i); });
+  }))).observe(document.documentElement, { childList: true, subtree: true });
+  const mname = (m, i) => { const c = charOf(m); return c ? c.name : `Slot ${i + 1}`; };
+  const hname = h => h.name.trim() || (h.kind === 'talent' ? 'Hit' : h.kind === 'lsi' ? `${h.type} (team)` : h.type || 'Hit');
+  const memberName = id => { const i = S.team.findIndex(m => m.id === id); return i < 0 ? 'Team' : mname(S.team[i], i); };
+
+  // ---------- calculator view ----------
+  const CTABS = [['build', 'Build'], ['rot', 'Rotation'], ['buffs', 'Buffs and enemy'], ['save', 'Save and share']];
+  let ctab = 'build';
+  try { const t = sessionStorage.getItem('gdps:ctab'); if (CTABS.some(x => x[0] === t)) ctab = t; } catch (e) { /* default tab */ }
+  function showTab(k, focus) {
+    ctab = k;
+    try { sessionStorage.setItem('gdps:ctab', k); } catch (e) { /* fine */ }
+    CTABS.forEach(([x]) => {
+      const t = document.getElementById('ct-' + x), p = document.getElementById('pane-' + x);
+      if (t) t.setAttribute('aria-selected', x === k);
+      if (p) { const was = p.hidden; p.hidden = x !== k; if (was && x === k) { p.classList.remove('enter'); void p.offsetWidth; p.classList.add('enter'); } }
+    });
+    if (focus) { const t = document.getElementById('ct-' + k); if (t) t.focus(); }
+  }
+  function calcHTML() {
+    return `
+<div class="app">
+<section class="party" aria-labelledby="h-party">
+  <div class="party-h"><h1 id="h-party">Your party</h1><p>Tap a character to edit them. The glow shows how much of the damage each one deals.</p></div>
+  <div class="lineup" id="slots"></div>
+</section>
+<aside class="results" aria-label="Results">
+  <div class="res-in">
+    <p class="lab">Team DPS</p>
+    <p class="big" id="dps">0</p>
+    <p class="hint">Average damage per second, crits included</p>
+    <div class="kv"><span><b id="tot">0</b> damage in</span><label class="inl"><input id="t_-time" data-o="t_" data-k="time" type="number" inputmode="decimal" step="any" min="0.1" value="${esc(S.time)}" aria-label="Rotation length in seconds"> seconds</label></div>
+    <p class="hint" id="cnt"></p>
+    <p class="cmp" id="cmp"></p>
+    <div class="acts"><button type="button" class="sec" id="pin">Pin to compare</button><button type="button" class="sec" id="unpin" hidden>Clear pin</button></div>
+    <h2 class="rh">Biggest hits</h2>
+    <div class="bars" id="byhit"></div>
+    <div class="acts ur"><button type="button" class="sec" data-undo>Undo</button><button type="button" class="sec" data-redo>Redo</button></div>
+  </div>
+</aside>
+<div class="main-col">
+<div class="ctabs" role="tablist" aria-label="Calculator sections">
+  ${CTABS.map(([k, l]) => `<button type="button" role="tab" id="ct-${k}" data-ctab="${k}" aria-controls="pane-${k}" aria-selected="${ctab === k}">${l}</button>`).join('')}
+</div>
+<section class="pane" id="pane-build" role="tabpanel" aria-labelledby="ct-build"${ctab === 'build' ? '' : ' hidden'}>
+  <div class="tabs" role="tablist" aria-label="Party members" id="tabs"></div>
+  <div id="build"></div>
+</section>
+<section class="pane" id="pane-rot" role="tabpanel" aria-labelledby="ct-rot"${ctab === 'rot' ? '' : ' hidden'}>
+  <div class="rot-h" id="roth"></div>
+  <div class="rlist" id="hits"></div>
+  <div class="acts"><button type="button" class="pri" id="addhit">Add a hit</button></div>
+</section>
+<section class="pane" id="pane-buffs" role="tabpanel" aria-labelledby="ct-buffs"${ctab === 'buffs' ? '' : ' hidden'}>
+  <div class="card"><h3>Team buffs</h3><p class="note">Turn on the buffs your team gives. A support's own buff appears when they're in your party and uses their real stats.</p><div class="qlist" id="qb"></div></div>
+  <div class="card"><h3>Enemy</h3><div class="grid" id="enemy"></div>
+    <details class="more" id="more-res"><summary>Each element's RES and shred</summary><p class="note">Shred lowers RES, such as Viridescent Venerer (−40% to the swirled element) or Zhongli's shield (−20% to all).</p><div class="resg" id="resg"></div></details>
+  </div>
+  <div class="card"><h3>Elemental resonance</h3><div class="reso" id="reso"></div></div>
+</section>
+<section class="pane save" id="pane-save" role="tabpanel" aria-labelledby="ct-save"${ctab === 'save' ? '' : ' hidden'}>
+  <div class="saves">
+    <div class="card">
+      <h3>My teams</h3>
+      <p class="note">Saved in this browser. Open one to keep working on it.</p>
+      <div class="row"><label class="f grow"><span>Team name</span><input id="tname" type="text" maxlength="40" autocomplete="off" placeholder="e.g. National team"></label><button type="button" class="pri" id="savet">Save this team</button></div>
+      <div id="teams" class="teams"></div>
+    </div>
+    <div class="card">
+      <h3>Import your real builds</h3>
+      <p class="note">Export a GOOD file from <a href="https://frzyc.github.io/genshin-optimizer/">Genshin Optimizer</a> (Database → Download), or scan your account with a GOOD-format scanner such as Inventory Kamera or Irminsul. Your exact levels, talents, weapons and artifacts come in. The file never leaves your browser.</p>
+      <label class="f"><span>GOOD file (.json)</span><input id="goodfile" type="file" accept=".json,application/json"></label>
+    </div>
+    <div class="card">
+      <h3>Share</h3>
+      <p class="note">A share link carries the whole build, so whoever opens it sees exactly your team.</p>
+      <div class="acts">
+        <button type="button" class="pri" id="share">Copy share link</button>
+        <button type="button" id="copy">Copy build text</button>
+        <button type="button" id="load">Load pasted text</button>
+        <button type="button" id="sample">Load sample team</button>
+        <button type="button" id="clear">Start empty</button>
+      </div>
+      <label class="f"><span>Build text, share link or GOOD text</span><textarea id="imp" spellcheck="false" placeholder="Paste here, then press Load pasted text"></textarea></label>
+    </div>
+  </div>
+  <p class="msg" id="msg" role="status"></p>
+</section>
+</div>
+</div>`;
+  }
+
+  // Party lineup: tall portraits with a light pillar sized to each character's share of team damage.
+  const metaHTML = m => `<span>Lv. ${esc(String(m.lv).split('/')[0])}</span><span>C${m.con}</span>`;
+  function slotsHTML() {
+    return S.team.map((m, i) => {
+      const c = charOf(m);
+      if (!c) return `<button type="button" class="pcard empty${i === S.sel ? ' on' : ''}" data-slot="${i}" style="--i:${i}" aria-label="Add a character to slot ${i + 1}"><span class="pc-plus" aria-hidden="true"></span><span class="pc-add">Add character</span></button>`;
+      return `<button type="button" class="pcard r${c.rank}${i === S.sel ? ' on' : ''}${summoned.has(i) ? ' summon' : ''}" data-slot="${i}" style="--el:${ELV(c.el)};--i:${i}" aria-label="${esc(c.name)}, edit build" aria-pressed="${i === S.sel}">
+        <span class="pc-bg" aria-hidden="true"></span>
+        <span class="pc-fill" id="pf-${m.id}" aria-hidden="true"></span>
+        <span class="pc-art">${img(c.splash, '')}</span>
+        <span class="pc-shade" aria-hidden="true"></span>
+        <span class="pc-el" title="${esc(c.el)}"></span>
+        <span class="pc-txt"><b>${esc(c.name)}</b><span class="pc-meta" id="pm-${m.id}">${metaHTML(m)}</span></span>
+        <span class="pc-dps" id="pd-${m.id}"></span>
+      </button>`;
+    }).join('');
+  }
+  function tabsHTML() {
+    return S.team.map((m, i) => { const c = charOf(m); return `<button type="button" role="tab" aria-selected="${i === S.sel}" data-slot="${i}" class="tab" style="--el:${ELV(c && c.el)}">${c ? `<span class="pic xs r${c.rank}">${img(c.icon, '')}</span>${esc(c.name)}` : `<span class="pic xs empty" aria-hidden="true"></span>Slot ${i + 1}`}</button>`; }).join('');
+  }
+
+  // The list of effects applied from constellations ('C') or the weapon passive ('R'), each with an on/off box.
+  function fxBoxHTML(m, c, kind) {
+    const w = WP[m.w.id], r = clamp(Math.round(num(m.w.r, 1)), 1, 5);
+    if (kind === 'C' ? !(+m.con > 0) : !(w && w.type === c.weapon && w.passive)) return '';
+    const arr = autoFx(m, c).filter(e => e.tag[0] === kind);
+    const head = kind === 'C' ? 'Applied from your constellations' : `Applied from the passive at R${r}`;
+    const empty = kind === 'C' ? 'No stat bonuses in these constellations. Add special effects under Extra buffs.' : 'No stat bonus here that can be applied on its own. Add it under Extra buffs if it matters.';
+    const list = arr.length ? `<div class="fxl">${arr.map(e => `<label class="fxr" title="${esc(e.src)}"><input type="checkbox" data-o="mf_${m.id}" data-k="${e.id}"${e.on ? ' checked' : ''}><b>${e.tag}</b><span>${esc(fxLabel(e, c))}${e.rare ? ' <small>rare trigger, so off to start</small>' : ''}</span></label>`).join('')}</div>` : `<p class="note">${empty}</p>`;
+    return `<div class="f fxbox"><span>${head}</span>${list}</div>`;
+  }
+  const fxSig = (m, c, kind) => kind + m.con + '|' + m.w.id + m.w.r + '|' + autoFx(m, c).filter(e => e.tag[0] === kind).map(e => e.id + fxLabel(e, c)).join(',');
+  function buildHTML() {
+    const m = S.team[S.sel], c = charOf(m), o = 'm_' + m.id;
+    if (!m.aid) return `<div class="empty-slot"><p>This slot is empty.</p><button type="button" class="pri" data-a="pickc" data-i="${S.sel}">Choose a character</button></div>`;
+    if (!c) return `<div class="empty-slot"><p>Loading character data…</p></div>`;
+    const w = WP[m.w.id] && WP[m.w.id].type === c.weapon ? WP[m.w.id] : null;
+    const lvOpts = D.LVOPTS.map(x => [x, `Lv. ${x}`]);
+    if (!D.LVOPTS.includes(m.lv)) lvOpts.unshift([m.lv, `Lv. ${m.lv}`]);
+    const wCap = w ? w.maxCap : 90;
+    const wOpts = D.LVOPTS.filter(x => { const [l] = D.lvParse(x, 100); const cap = x.includes('/') ? +x.split('/')[1] : l; return cap <= wCap; }).map(x => [x, `Lv. ${x}`]);
+    if (!wOpts.some(x => x[0] === m.w.lv)) wOpts.unshift([m.w.lv, `Lv. ${m.w.lv}`]);
+    const gobOpts = D.MAIN.goblet.slice(); if (!gobOpts.includes(m.a.goblet)) gobOpts.push(m.a.goblet);
+    const mv = m.a.mv || {}, hasMv = Object.keys(mv).length > 0;
+    const mvText = hasMv ? PIECES.map(p => { const k = p === 'flower' ? 'hp' : p === 'plume' ? 'atk' : m.a[p]; const v = Number.isFinite(mv[p]) ? mv[p] : (D.MAINV[k] || D.MAINV.ele); return `${p.charAt(0).toUpperCase() + p.slice(1)} ${D.FLAT.has(k) ? fmt(v) : pct(v)}`; }).join(' · ') : '';
+    const rxs = C.rxOpts(c.el);
+    // talents: the game's icon with - and + buttons; a level raised by constellations shows in cyan, as in the game.
+    // The hidden select underneath is what saves the value, so the usual change handling applies.
+    const tl = ['na', 'sk', 'bu'].map(s => {
+      const t = c.talents.find(x => x.slot === s), cur = clamp(Math.round(num(m.t[s], 1)), 1, 10), id = `mt_${m.id}-${s}`, nm = esc(SLOTN[s]);
+      return `<div class="tal-c"${t ? ` title="${esc(t.name)}"` : ''}>
+        <span class="tal-i">${t && t.icon ? img(D.ASSET + t.icon + '.png', '') : ''}</span>
+        <span class="tal-n">${nm}</span>
+        <div class="step"><button type="button" data-step="${id}" data-d="-1" aria-label="Lower ${nm} level"${cur <= 1 ? ' disabled' : ''}>&minus;</button><output id="tv-${s}" aria-live="polite">Lv. <b>${cur}</b></output><button type="button" data-step="${id}" data-d="1" aria-label="Raise ${nm} level"${cur >= 10 ? ' disabled' : ''}>+</button></div>
+        <select id="${id}" class="vh" tabindex="-1" aria-hidden="true" data-o="mt_${m.id}" data-k="${s}">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<option value="${n}"${n === cur ? ' selected' : ''}>${n}</option>`).join('')}</select>
+      </div>`;
+    }).join('');
+    const consFx = `<div id="fxc">${fxBoxHTML(m, c, 'C')}</div>`, wFx = `<div id="fxw">${fxBoxHTML(m, c, 'R')}</div>`;
+    const consUI = `<div class="f"><span>Constellation</span><div class="cons" role="group" aria-label="Constellation">${[0, 1, 2, 3, 4, 5, 6].map(n => `<button type="button" class="${n === +m.con ? 'on' : ''}${n > 0 && n <= +m.con ? ' lit' : ''}" data-setsel="${o}-con" data-v="${n}" aria-pressed="${n === +m.con}" title="${n ? `Constellation ${n}` : 'No constellations'}">C${n}</button>`).join('')}</div></div>`;
+    const sets = activeSets(m);
+    const setOpts = [['', 'None']].concat(L.sets.filter(s => s.two).map(s => [s.id, s.name]));
+    const mainName = k => k === 'ele' ? `${c.el} DMG` : D.PNAME[k] + (D.FLAT.has(k) ? '' : (k === 'atkP' || k === 'hpP' || k === 'defP' ? ' %' : ''));
+    const more = (id, title, body) => `<details class="more" id="${id}"${openMore.has(id) ? ' open' : ''}><summary>${title}</summary><div class="more-in">${body}</div></details>`;
+    return `
+<div class="build" style="--el:${ELV(c.el)}">
+  <div class="bhead r${c.rank}">
+    <span class="bh-art">${img(c.icon, '')}</span>
+    <div class="bh-txt">
+      <p class="meta"><span class="tag el"><span class="dot"></span>${esc(c.el)}</span><span class="tag">${esc(c.wname)}</span><span class="stars" aria-label="${c.rank} stars">${stars(c.rank)}</span></p>
+      <h2>${esc(c.name)}</h2>
+      <div class="acts"><button type="button" class="sec" data-a="pickc" data-i="${S.sel}">Change</button><a class="btn sec" href="#character/${esc(c.id)}">Talents</a><button type="button" class="sec" data-a="clearc" data-i="${S.sel}">Remove</button></div>
+    </div>
+  </div>
+  <div class="bgrid">
+    <div class="card">
+      <h3>Character</h3>
+      ${sel(o, 'lv', 'Level', m.lv, lvOpts)}
+      ${consUI}${sel(o, 'con', 'Constellation', m.con, [0, 1, 2, 3, 4, 5, 6].map(n => [n, 'C' + n]), 'vh')}
+      <div class="f"><span>Talents</span><div class="tals">${tl}</div></div>
+      ${consFx}
+      ${c.weapon !== 'WEAPON_CATALYST' ? `<label class="ck small"><input type="checkbox" id="m_${m.id}-inf" data-o="m_${m.id}" data-k="inf"${m.inf ? ' checked' : ''}>Attacks deal ${esc(c.el)} DMG (elemental infusion)</label>` : ''}
+    </div>
+    <div class="card">
+      <h3>Weapon</h3>
+      <button type="button" class="wpick" data-a="pickw">
+        ${w ? `<span class="pic r${w.rank}">${img(w.icon, '')}</span><span><b>${esc(w.name)}</b><small id="wstat"></small></span>` : `<span class="pic empty" aria-hidden="true"></span><span><b>Choose a ${esc(c.wname.toLowerCase())}</b><small>No weapon yet</small></span>`}
+      </button>
+      ${w ? `<div class="grid two">${sel('mw_' + m.id, 'lv', 'Level', m.w.lv, wOpts)}${sel('mw_' + m.id, 'r', 'Refinement', m.w.r, [1, 2, 3, 4, 5].map(n => [n, 'R' + n]))}</div>
+      ${wFx}
+      ${w.passive ? `<details class="inline"><summary>${esc(w.passive.name)}</summary><p class="ptxt">${esc(w.passive.text(clamp(m.w.r, 1, 5)))}</p></details>` : ''}
+      <a class="wlink" href="#weapon/${esc(w.id)}">Open the weapon page</a>` : ''}
+    </div>
+    <div class="card">
+      <h3>Artifacts</h3>
+      <div class="grid two">
+        ${sel('ma_' + m.id, 's1', m.a.s1 && m.a.mode !== '4' ? 'First set' : 'Set', m.a.s1, setOpts)}
+        ${m.a.s1 ? sel('ma_' + m.id, 'mode', 'Pieces', m.a.mode, [['4', 'All 4 from this set'], ['22', '2 + 2 with another set']]) : ''}
+        ${m.a.s1 && m.a.mode !== '4' ? sel('ma_' + m.id, 's2', 'Second set', m.a.s2, setOpts, 'wide') : ''}
+      </div>
+      <div class="grid mains">
+        ${sel('ma_' + m.id, 'sands', 'Sands', m.a.sands, D.MAIN.sands.map(k => [k, mainName(k)]))}
+        ${sel('ma_' + m.id, 'goblet', 'Goblet', m.a.goblet, gobOpts.map(k => [k, mainName(k)]))}
+        ${sel('ma_' + m.id, 'circlet', 'Circlet', m.a.circlet, D.MAIN.circlet.map(k => [k, mainName(k)]))}
+      </div>
+      ${sel('ma_' + m.id, 'q', 'Substats', m.a.q, QOPTS)}
+      ${m.a.q === 'custom' ? `<div class="grid">${SUB_KEYS.map(([k, l]) => fld('ms_' + m.id, k, l, m.a.sub[k])).join('')}</div>` : ''}
+      ${sets.length ? `<details class="inline"><summary>Set effects</summary>${sets.map(s => `<div class="set">${img(s.icon, '', 'si')}<p><b>${esc(s.name)}</b><span>2 pieces: ${esc(s.two)}</span>${m.a.mode === '4' || m.a.s1 === m.a.s2 ? `<span>4 pieces: ${esc(s.four)}</span>` : ''}</p></div>`).join('')}<p class="note">2-piece stat bonuses are counted for you. Turn on a 4-piece effect under Buffs and enemy, or add it in Extra buffs below.</p></details>` : ''}
+      ${hasMv ? `<p class="note">Main stat values come from your import. <button type="button" class="link" data-a="resetmv">Use 5★ +20 values</button></p>` : ''}
+    </div>
+    <div class="card stats">
+      <h3>Stats</h3>
+      <dl id="fstats"></dl>
+    </div>
+  </div>
+  ${more('more-buffs', `Extra buffs for ${esc(c.name)}`, `<p class="note">Passives, constellations, weapon passives and anything else that's active in your rotation. Their text is on the <a href="#character/${esc(c.id)}">talents page</a>.</p><div class="grid">${BUFF_KEYS.map(([k, l]) => fld('mb_' + m.id, k, k === 'ele' ? `${c.el} DMG Bonus %` : l, m.b[k])).join('')}</div>`)}
+  ${more('more-sheet', 'Damage of every talent hit', `<div class="sheet-h"><p class="note">Each hit with this build, against your enemy, with team buffs.</p><label class="f"><span>Reaction</span><select id="sheetrx">${rxs.map(([v, l]) => `<option value="${v}"${(sheetRx[m.id] || 'none') === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
+      <div class="scroll"><table class="num sheet"><thead><tr><th>Hit</th><th>Scaling</th><th>Non-crit</th><th>Crit</th><th>Average</th></tr></thead><tbody id="sheet"></tbody></table></div>`)}
+  ${more('more-adv', 'What to upgrade next', `<p class="note">How much team DPS one more average 5★ substat roll would add to ${esc(c.name)}.</p><div id="advice" class="bars light"></div>
+      <div class="acts"><button type="button" class="sec" id="bestmain">Find the best main stats</button></div><p id="bestout" class="note" role="status"></p>`)}
+</div>`;
+  }
+
+  // Contents of the "Add a hit" dialog: every party member's talent hits, plus other kinds of rows.
+  function addHitHTML() {
+    const ms = filled();
+    const talents = ms.map(m => {
+      const c = charOf(m);
+      return `<div class="ah" style="--el:${ELV(c.el)}"><h3><span class="pic sm r${c.rank}">${img(c.icon, '')}</span>${esc(c.name)}</h3>
+        ${c.talents.filter(t => t.entries.length).map(t => {
+          const lv = effLv(m, c, t.slot);
+          return `<div class="tl"><h4>${img(D.ASSET + t.icon + '.png', '', 'ti')}${esc(t.name)} <small>${esc(SLOTN[t.slot])}, Lv. ${lv}</small></h4>
+          <div class="chips">${t.entries.map(e => `<button type="button" class="chip" data-addsrc="${esc(e.id)}" data-m="${m.id}"><span class="dot" style="--el:${ELV(effEl(m, e))}"></span>${esc(e.label)} <small>${esc(scaleText(D.entryScale(t, e, lv)))}</small></button>`).join('')}</div></div>`;
+        }).join('')}</div>`;
+    }).join('');
+    return `${talents || '<p class="note">Add characters to your party first.</p>'}
+      <div class="ah"><h3>Something else</h3><div class="chips">
+        <button type="button" class="chip" data-add="talent">A hit with my own numbers</button>
+        <button type="button" class="chip" data-add="trans">Transformative reaction (Swirl, Bloom, Overloaded…)</button>
+        <button type="button" class="chip" data-add="lsd">Lunar or Stellar hit</button>
+        <button type="button" class="chip" data-add="lsi">Lunar or Stellar reaction from the team</button>
+      </div></div>`;
+  }
+  function openAddHit() {
+    const dlg = $('#pick'); pick = { kind: 'addhit', i: S.sel };
+    dlg.innerHTML = `<div class="pk"><div class="pkh"><h2>Add a hit</h2><button type="button" data-close>Close</button></div>${addHitHTML()}</div>`;
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+  }
+  function rotHeadHTML() {
+    const ms = filled(), auto = S.rot === 'auto';
+    return `<div class="seg" role="group" aria-label="Rotation"><button type="button" data-rot="auto" aria-pressed="${auto}">Estimated for me</button><button type="button" data-rot="custom" aria-pressed="${!auto}">My own</button></div>
+      <p class="note">${auto ? 'Built from your party: each burst once, skills on cooldown, and normal attacks from the on-field character. Change any count or reaction and it stays changed.' : 'Your own rotation. Add, edit and reorder hits to match how you play.'}</p>
+      <div class="grid">
+        ${auto && ms.length ? `<label class="f"><span>On-field character</span><select id="field">${ms.map(m => `<option value="${m.id}"${m.id === S.field ? ' selected' : ''}>${esc(charOf(m).name)}</option>`).join('')}</select></label>` : ''}
+        <label class="f"><span>Rotation length (seconds)</span><input id="t_-time2" data-o="t_" data-k="time" type="number" inputmode="decimal" step="any" min="1" value="${esc(S.time)}"></label>
+        ${auto && Object.keys(S.ov).length ? `<div class="f"><span>&nbsp;</span><button type="button" class="sec" id="resetov">Clear my changes</button></div>` : ''}
+      </div>`;
+  }
+
+  // One rotation row: the essentials on one line, everything else behind Edit.
+  function hitHTML(h, i) {
+    const auto = S.rot === 'auto', open = openRows.has(h.id);
+    const o = 'h_' + h.id, n = S.hits.length; let g = '', adv = '', srcLine = '';
+    const members = S.team.filter(m => charOf(m)).map(m => [m.id, charOf(m).name]);
+    if (h.kind !== 'lsi' && !members.some(x => x[0] === h.c)) members.unshift([h.c || '', 'Choose a character']);
+    const s = hitScale(h), mc = charOf(S.team.find(m => m.id === h.c));
+    const label = s.f && !h.name.trim() ? s.f.e.label : hname(h);
+    const sub = h.kind === 'lsi' ? 'Team reaction' : `${mc ? mc.name : 'No character'}${s.f ? ', ' + SLOTN[s.f.t.slot] : h.kind === 'trans' ? ', reaction' : ''}`;
+    const elc = h.kind === 'trans' ? (h.type === 'Swirl' ? h.sel : (C.TRANS[h.type] || {}).el || 'Anemo') : h.kind === 'lsi' ? (C.LSI[h.type] || {}).el || 'Electro' : h.el;
+    const rxs = h.kind === 'talent' ? C.rxOpts(h.el) : [];
+    const rxCell = rxs.length > 1
+      ? `<label class="rrx"><span class="vh">Reaction</span><select id="${o}-rx" data-o="${o}" data-k="rx" data-r>${rxs.map(([v, l]) => `<option value="${v}"${v === h.rx ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`
+      : `<span class="rrx none">${esc(h.kind === 'trans' ? (h.type === 'Swirl' ? `${h.sel} Swirl` : h.type) : h.kind === 'talent' ? 'No reaction' : h.type)}</span>`;
+    const main = `<div class="rmain">
+        ${mc && h.kind !== 'lsi' ? `<span class="pic sm r${mc.rank}">${img(mc.icon, '')}</span>` : '<span class="pic sm empty"></span>'}
+        <div class="rn"><b><span class="dot" id="hd-${h.id}"></span><span id="hn-${h.id}">${esc(label)}</span></b><small>${esc(sub)}</small></div>
+        <label class="rcnt"><span aria-hidden="true">×</span><span class="vh">Times in rotation</span><input id="${o}-n" data-o="${o}" data-k="n" type="number" inputmode="decimal" min="0" step="any" value="${esc(h.n)}"></label>
+        ${rxCell}
+        <b class="rdmg" id="o-${h.id}"></b>
+        <button type="button" class="ebtn" data-a="edit" data-id="${h.id}" aria-expanded="${open}" aria-controls="rd-${h.id}">${open ? 'Close' : 'Details'}</button>
+      </div>`;
+    if (auto) {
+      return `<div class="rrow${justAdded.has(h.id) ? ' new' : ''}${num(h.n) === 0 ? ' zero' : ''}" style="--el:${ELV(elc)}">${main}
+        <div class="rdet" id="rd-${h.id}"${open ? '' : ' hidden'}><p class="note" id="od-${h.id}"></p>
+        <p class="note">This row comes from the estimate. To change more than its count and reaction, <button type="button" class="link" data-a="tocustom">make the rotation your own</button>.</p></div></div>`;
+    }
+    g += txt(o, 'name', 'Label', h.name, s.f ? s.f.e.label : hname({ ...h, name: '' })) + sel(o, 'kind', 'Kind', h.kind, KINDS);
+    if (h.kind !== 'lsi') g += sel(o, 'c', h.kind === 'trans' ? 'Triggered by' : 'Character', h.c, members);
+    const scaleFields = () => s.f ? '' : fld(o, 'atk', 'Talent % of ATK', h.atk) + fld(o, 'hp', 'Talent % of Max HP', h.hp) + fld(o, 'def', 'Talent % of DEF', h.def) + fld(o, 'em', 'Talent % of EM', h.em);
+    if (s.f) srcLine = `<p class="src">From <b>${esc(s.f.t.name)}</b>, ${esc(s.f.e.label)} at talent Lv. ${s.lv}: <b id="sc-${h.id}">${esc(scaleText(s.sc))}</b> <button type="button" class="link" data-a="detach" data-id="${h.id}">Type my own numbers</button></p>`;
+    else if (h.src) srcLine = `<p class="src warn">This hit's talent wasn't found for the chosen character, so it uses the numbers below.</p>`;
+    if (h.kind === 'talent') {
+      g += sel(o, 'el', 'Element', h.el, ELS) + sel(o, 'cat', 'Attack type', h.cat, CATS) + scaleFields() + fld(o, 'bonus', 'Extra DMG Bonus % for this hit', h.bonus);
+      if (h.rx !== 'none') g += fld(o, 'rxb', 'Reaction DMG bonus %', h.rxb);
+      adv = fld(o, 'cr', 'Extra CRIT Rate %', h.cr) + fld(o, 'cd', 'Extra CRIT DMG %', h.cd) + fld(o, 'flat', 'Flat DMG added to base', h.flat) + fld(o, 'bm', 'Base DMG Multiplier %', h.bm) + fld(o, 'elev', 'Elevation %', h.elev) + fld(o, 'ign', 'Extra DEF ignored %', h.ign);
+    } else if (h.kind === 'trans') {
+      g += sel(o, 'type', 'Reaction', h.type, Object.keys(C.TRANS));
+      if (h.type === 'Swirl') g += sel(o, 'sel', 'Swirled element', h.sel, ['Pyro', 'Hydro', 'Electro', 'Cryo']);
+      g += fld(o, 'rxb', 'Reaction DMG bonus %', h.rxb);
+      if (h.type === 'Swirl' || h.type === 'Burning') { g += sel(o, 'chain', 'Then triggers', h.chain, C.chainOpts(h)); if (h.chain !== 'none') g += fld(o, 'cb', 'Bonus % for that reaction', h.cb); }
+      adv = fld(o, 'rf', 'Reaction flat DMG', h.rf) + fld(o, 'tcr', 'Reaction CRIT Rate %', h.tcr) + fld(o, 'tcd', 'Reaction CRIT DMG %', h.tcd);
+    } else if (h.kind === 'lsd') {
+      g += sel(o, 'type', 'Reaction type', h.type, Object.keys(C.LSD)) + sel(o, 'el', 'Element', h.el, CEL) + scaleFields() + fld(o, 'bb', 'Reaction Base DMG Bonus %', h.bb) + fld(o, 'rxb', 'Reaction DMG bonus %', h.rxb);
+      if (h.type === 'Stellar-Conduct') g += fld(o, 'rec', 'Recorded Cryo and Electro hits', h.rec, ' min="0" max="12" step="1"');
+      adv = fld(o, 'cr', 'Extra CRIT Rate %', h.cr) + fld(o, 'cd', 'Extra CRIT DMG %', h.cd) + fld(o, 'rf', 'Reaction flat DMG', h.rf) + fld(o, 'bm', 'Base DMG Multiplier %', h.bm) + fld(o, 'elev', 'Elevation %', h.elev);
+    } else {
+      const t = C.LSI[h.type];
+      g += sel(o, 'type', 'Reaction', h.type, Object.keys(C.LSI)) + fld(o, 'bb', 'Reaction Base DMG Bonus %', h.bb) + fld(o, 'rxb', 'Party reaction DMG bonus %', h.rxb);
+      g += `<fieldset class="wide"><legend>Characters who applied ${t.els.join(' or ')}</legend>${S.team.filter(m => charOf(m)).map(m => {
+        const k = h.co[m.id] || { on: false, b: 0 }, ko = `k_${h.id}_${m.id}`, c = charOf(m);
+        return `<div class="co"><label class="ck"><input type="checkbox" id="${ko}-on" data-o="${ko}" data-k="on"${k.on ? ' checked' : ''}><span class="dot" style="--el:${ELV(c.el)}"></span>${esc(c.name)}</label>${fld(ko, 'b', 'Own reaction bonus %', k.b)}</div>`;
+      }).join('') || '<p class="note">Add characters first.</p>'}</fieldset>`;
+      adv = fld(o, 'elev', 'Elevation %', h.elev);
+    }
+    return `<div class="rrow${justAdded.has(h.id) ? ' new' : ''}${num(h.n) === 0 ? ' zero' : ''}" style="--el:${ELV(elc)}">${main}
+      <div class="rdet" id="rd-${h.id}"${open ? '' : ' hidden'}>
+        ${srcLine}
+        <div class="grid">${g}</div>
+        ${adv ? `<details class="inline"><summary>Rarely needed</summary><div class="grid">${adv}</div></details>` : ''}
+        <p class="note" id="od-${h.id}"></p>
+        <div class="acts"><button type="button" class="sec" data-a="dup" data-id="${h.id}">Duplicate</button><button type="button" class="sec" data-a="up" data-id="${h.id}"${i < 1 ? ' disabled' : ''}>Move up</button><button type="button" class="sec" data-a="down" data-id="${h.id}"${i >= n - 1 ? ' disabled' : ''}>Move down</button><button type="button" class="sec" data-a="del" data-id="${h.id}">Remove</button></div>
+      </div>
+    </div>`;
+  }
+
+  function enemyHTML() {
+    const E = S.enemy;
+    const same = ELS.every(e => num(E.res[e]) === num(E.res.Pyro));
+    $('#enemy').innerHTML = fld('e_', 'lvl', 'Enemy level', E.lvl, ' min="1" max="200" step="1"') +
+      `<label class="f"><span>RES to every element %</span><input id="resall" type="number" inputmode="decimal" step="any" value="${same ? esc(E.res.Pyro) : ''}" placeholder="${same ? '' : 'Differs by element'}"></label>` +
+      fld('e_', 'dr', 'DEF reduction %', E.dr) + `<p class="fin wide" id="defo"></p>`;
+    $('#resg').innerHTML = `<div class="grid">${fld('e_', 'di', 'DEF ignored %', E.di)}${fld('e_', 'red', 'Enemy DMG Reduction %', E.red)}</div>
+      <div class="acts"><button type="button" class="sec" id="res10">Set all RES to 10%</button><button type="button" class="sec" id="shred0">Clear all shred</button></div>
+      <div class="resg-in">${ELS.map(e => `<div class="rc"><h4><span class="dot" style="--el:${ELV(e)}"></span>${e}</h4><div class="two">${fld('r_', e, 'RES %', E.res[e])}${fld('s_', e, 'Shred %', E.shred[e])}</div><p id="ro-${e}"></p></div>`).join('')}</div>`;
+    const n = teamEls(), r = S.reso;
+    const row = (el, key, label, effect, ctl) => `<div class="rs${n[el] >= 2 ? '' : ' off'}" style="--el:${ELV(el)}"><span class="dot"></span><div><b>${label}</b><span>${effect}</span>${n[el] >= 2 ? ctl : '<span class="note">Needs 2 ' + el + ' characters.</span>'}</div></div>`;
+    const ck = (key, lab) => `<label class="ck"><input type="checkbox" id="R_-${key}" data-o="R_" data-k="${key}"${r[key] ? ' checked' : ''}>${lab}</label>`;
+    $('#reso').innerHTML =
+      row('Pyro', 'Pyro', 'Fervent Flames', 'ATK +25%.', ck('Pyro', 'Active')) +
+      row('Hydro', 'Hydro', 'Soothing Water', 'Max HP +25%.', ck('Hydro', 'Active')) +
+      row('Cryo', 'Cryo', 'Shattering Ice', 'CRIT Rate +15% against enemies that are Frozen or affected by Cryo.', ck('Cryo', 'Enemy is affected by Cryo')) +
+      row('Geo', 'Geo', 'Enduring Rock', 'Shielded characters deal 15% more DMG, and Geo hits lower Geo RES by 20%.', ck('Geo', 'Characters are shielded')) +
+      row('Dendro', 'Dendro', 'Sprawling Greenery', 'EM +50, +30 after Burning, Quicken or Bloom, +20 after Aggravate, Spread, Hyperbloom or Burgeon.', sel('R_', 'Dendro', 'Total EM from resonance', r.Dendro, [[50, '+50'], [80, '+80'], [70, '+70'], [100, '+100']]));
+  }
+
+  function renderEst() { const g = $('#roth'); if (g) g.innerHTML = rotHeadHTML(); }
+  function qbHTML() {
+    const present = new Set(S.team.map(m => m.aid));
+    const ms = filled();
+    const row = d => {
+      const q = qbState(d), o = 'q_' + d.id;
+      return `<div class="qrow${q.on ? ' on' : ''}">
+        <label class="ck"><input type="checkbox" id="${o}-on" data-o="${o}" data-k="on"${q.on ? ' checked' : ''}><span class="qn"><b>${esc(d.name)}</b><small>${esc(d.note)}</small></span></label>
+        ${q.on ? `<span class="qv" id="qv-${d.id}"></span>` : ''}
+        ${q.on && (d.one || d.el || d.ref) ? `<div class="qopts">${d.one ? sel(o, 'to', 'Who gets it', q.to, ms.map(m => [m.id, charOf(m).name])) : ''}${d.el ? sel(o, 'el', 'Element', q.el, d.el) : ''}${d.ref ? sel(o, 'r', 'Refinement', q.r, [1, 2, 3, 4, 5].map(n => [n, 'R' + n])) : ''}</div>` : ''}
+      </div>`;
+    };
+    const mine = QB.filter(d => d.who && present.has(d.who)), common = QB.filter(d => !d.who);
+    return (mine.length ? `<h4 class="qh">From your party</h4>${mine.map(row).join('')}` : '') + `<h4 class="qh">Artifact sets and weapons</h4>${common.map(row).join('')}`;
+  }
+  function renderQB() { const q = $('#qb'); if (q) q.innerHTML = qbHTML(); }
+  function renderSlots() { const s = $('#slots'); if (s) s.innerHTML = slotsHTML(); const t = $('#tabs'); if (t) t.innerHTML = tabsHTML(); summoned.clear(); }
+  let lastSel = -1;
+  function renderBuild() {
+    const b = $('#build'); if (!b) return;
+    b.innerHTML = buildHTML();
+    if (lastSel !== S.sel && lastSel !== -1 && b.firstElementChild) b.firstElementChild.classList.add('enter');
+    lastSel = S.sel;
+  }
+  function renderAdders() { const a = $('#adders'); if (!a) return; const open = [...a.querySelectorAll('details[open] summary')].map(x => x.textContent); a.innerHTML = addersHTML(); a.querySelectorAll('details').forEach(d => { if (open.includes(d.querySelector('summary').textContent)) d.open = true; }); }
+  function renderHits() {
+    const h = $('#hits'); if (!h) return;
+    h.innerHTML = S.hits.length ? S.hits.map(hitHTML).join('') : `<p class="note empty-rot">No hits yet. Press Estimate my rotation, or open a character's talents above and tap a hit.</p>`;
+    justAdded.clear();
+  }
+  function renderCalcParts() { renderSlots(); renderBuild(); renderQB(); renderEst(); renderAdders(); renderHits(); enemyHTML(); const t = $('#t_-time'); if (t) t.value = S.time; const tl = $('#teams'); if (tl) tl.innerHTML = teamsHTML(); update(); undoBtns(); }
+
+  // ---------- motion helpers ----------
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Counts a number from its last value to the new one.
+  function tween(el, to) {
+    if (!el) return;
+    el.style.setProperty('--n', Math.max(5, fmt(to).length));
+    const from = Number.isFinite(el._v) ? el._v : 0;
+    cancelAnimationFrame(el._raf);
+    if (calm() || Math.abs(to - from) < 0.5) { el._v = to; el.textContent = fmt(to); return; }
+    const t0 = performance.now(), dur = 520;
+    el.classList.remove('bump', 'up', 'down'); void el.offsetWidth; el.classList.add('bump', to >= from ? 'up' : 'down');
+    const step = now => {
+      const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+      el._v = from + (to - from) * e; el.textContent = fmt(el._v);
+      if (p < 1) el._raf = requestAnimationFrame(step); else { el._v = to; el.textContent = fmt(to); el.classList.remove('up', 'down'); }
+    };
+    el._raf = requestAnimationFrame(step);
+  }
+  // Bars that keep their elements between updates, so widths and order animate instead of jumping.
+  function keyedBars(box, items, max, more, empty) {
+    if (!box) return;
+    if (!items.length) { box.innerHTML = `<p class="empty">${esc(empty)}</p>`; return; }
+    box.querySelectorAll(':scope > p').forEach(p => p.remove());
+    const have = new Map([...box.querySelectorAll(':scope > .bar')].map(b => [b.dataset.k, b]));
+    items.forEach((it, i) => {
+      let b = have.get(it.k);
+      if (!b) {
+        b = document.createElement('div'); b.className = 'bar'; b.dataset.k = it.k;
+        b.innerHTML = '<div class="bl"><span class="bn"></span><b class="bv"></b></div><div class="tr"><i style="width:0%"></i></div><div class="bs"><span class="bw"></span><span class="bp"></span></div>';
+      }
+      have.delete(it.k);
+      b.querySelector('.bn').textContent = it.label; b.querySelector('.bv').textContent = fmt(it.v);
+      b.querySelector('.bw').textContent = it.who; b.querySelector('.bp').textContent = it.share;
+      const bar = b.querySelector('i'); bar.style.setProperty('--c', ELV(it.el));
+      if (box.children[i] !== b) box.insertBefore(b, box.children[i] || null);
+      const w = max > 0 ? Math.max(0.8, it.v / max * 100) : 0;
+      requestAnimationFrame(() => { bar.style.width = w + '%'; });
+    });
+    have.forEach(b => b.remove());
+    if (more) { const p = document.createElement('p'); p.className = 'bs'; p.textContent = more; box.appendChild(p); }
+  }
+  // Swaps page content with a cross-fade where the browser supports view transitions.
+  function swap(fn) {
+    if (document.startViewTransition && !calm() && !document.hidden) {
+      try {
+        const vt = document.startViewTransition(fn);
+        vt.ready.catch(() => { }); vt.finished.catch(() => { });
+        return vt.updateCallbackDone.catch(() => { });
+      } catch (e) { /* fall through to a plain swap */ }
+    }
+    return Promise.resolve(fn());
+  }
+  const justAdded = new Set();
+  function update() {
+    if (view !== 'calc' || !$('#dps')) return;
+    if (syncAuto()) renderHits();
+    const A = computeAll();
+    const time = Math.max(0.1, num(S.time, 20)), tot = A.tot, dps = tot / time;
+    A.rows.forEach(({ h, r, s }) => {
+      const o = document.getElementById('o-' + h.id); if (!o) return;
+      const n = cnt(h), t = r.avg * n;
+      const hn = document.getElementById('hn-' + h.id); if (hn) hn.textContent = s.f && !h.name.trim() ? s.f.e.label : hname(h);
+      const hd = document.getElementById('hd-' + h.id); if (hd) hd.style.setProperty('--el', ELV(r.el));
+      const sc = document.getElementById('sc-' + h.id); if (sc) sc.textContent = scaleText(s.sc);
+      o.innerHTML = r.warn ? '<span class="warn">Needs setup</span>' : `${fmt(t)}<small>${pct(tot ? t / tot : 0)}</small>`;
+      const od = document.getElementById('od-' + h.id);
+      if (od) od.textContent = r.warn ? r.warn : `One hit averages ${fmt(r.avg)} (non-crit ${fmt(r.nc)}, crit ${fmt(r.cr)}${r.rate != null ? `, ${pct(r.rate)} CRIT Rate` : h.kind === 'lsi' ? ', each character uses their own CRIT' : ", this hit can't crit"}). It deals ${r.el} damage.`;
+    });
+    tween($('#dps'), dps);
+    $('#tot').textContent = fmt(tot);
+    $('#cnt').textContent = `${fmt1(S.hits.reduce((a, h) => a + cnt(h), 0))} hits from ${S.hits.length} rotation rows`;
+    const sorted = A.rows.map(x => ({ ...x, t: x.r.avg * cnt(x.h) })).sort((a, b) => b.t - a.t), mx = sorted[0] ? sorted[0].t : 0;
+    keyedBars($('#byhit'), sorted.slice(0, 10).map(x => ({ k: x.h.id, label: x.s.f && !x.h.name.trim() ? x.s.f.e.label : hname(x.h), who: x.h.kind === 'lsi' ? 'Team' : memberName(x.h.c), share: pct(tot ? x.t / tot : 0), v: x.t, el: x.r.el })), mx,
+      sorted.length > 10 ? `and ${sorted.length - 10} smaller rows` : '', 'Add hits to see your biggest ones here.');
+    // party pillars: each character's share of team damage
+    const per = {}; S.team.forEach(m => { per[m.id] = A.rows.reduce((a, x) => a + (x.r.per[m.id] || 0) * cnt(x.h), 0); });
+    const topShare = Math.max(0, ...Object.values(per)) / (tot || 1);
+    S.team.forEach(m => {
+      const f = document.getElementById('pf-' + m.id), dd = document.getElementById('pd-' + m.id); if (!f) return;
+      const share = tot ? per[m.id] / tot : 0;
+      f.style.setProperty('--h', topShare > 0 ? (0.08 + 0.84 * share / topShare).toFixed(3) : '0.08');
+      if (dd) dd.innerHTML = `<b>${fmt(per[m.id] / time)}</b><small>DPS, ${pct(share)} of team</small>`;
+      const pm = document.getElementById('pm-' + m.id), meta = metaHTML(m); if (pm && pm.innerHTML !== meta) pm.innerHTML = meta;
+    });
+    // build panel numbers
+    const m = S.team[S.sel], ms = A.stats[m.id], c = charOf(m);
+    const fs = $('#fstats');
+    if (fs && ms && c) {
+      const st = ms.st, b = ms.base;
+      const row = (k, v, x = '') => `<div><dt>${k}</dt><dd>${v}${x ? `<small>${x}</small>` : ''}</dd></div>`;
+      const otherEl = ELS.filter(e => e !== c.el && st.dmg[e] > 0.0001);
+      fs.innerHTML = row('Max HP', fmt(st.hp), `${fmt(b.hp)} + ${fmt(st.hp - b.hp)}`) + row('ATK', fmt(st.atk), `${fmt(b.atk)} + ${fmt(st.atk - b.atk)}`) + row('DEF', fmt(st.def), `${fmt(b.def)} + ${fmt(st.def - b.def)}`) +
+        row('Elemental Mastery', fmt(st.em)) + row('CRIT Rate', pct(st.cr)) + row('CRIT DMG', pct(st.cd)) + row('Energy Recharge', pct(st.er)) +
+        row(`${c.el} DMG Bonus`, pct(st.dmg[c.el])) + otherEl.map(e => row(`${e} DMG Bonus`, pct(st.dmg[e]))).join('') + (st.all ? row('DMG Bonus on every hit', pct(st.all)) : '') + (st.heal ? row('Healing Bonus', pct(st.heal)) : '');
+      const ws = $('#wstat');
+      if (ws) ws.textContent = ms.ws ? `${fmt(ms.ws.atk)} base ATK${ms.ws.sp ? `, ${D.FLAT.has(ms.ws.sp) ? fmt(ms.ws.spv) : pct(ms.ws.spv)} ${D.PNAME[ms.ws.sp]}` : ''}` : '';
+      ['na', 'sk', 'bu'].forEach(s => {
+        const e = document.getElementById('tv-' + s); if (!e) return;
+        const base = clamp(Math.round(num(m.t[s], 1)), 1, 10), v = effLv(m, c, s);
+        e.innerHTML = v > base ? `Lv. <b class="boost">${v}</b><small>+${v - base}</small>` : `Lv. <b>${base}</b>`;
+        e.title = v > base ? `Level ${base}, raised to ${v} by constellations` : `Level ${base}`;
+        e.parentElement.querySelectorAll('[data-step]').forEach(b => { b.disabled = +b.dataset.d < 0 ? base <= 1 : base >= 10; });
+      });
+      [['fxc', 'C'], ['fxw', 'R']].forEach(([id, kind]) => { const box = document.getElementById(id); if (!box) return; const sig = fxSig(m, c, kind); if (box.dataset.sig !== sig) { box.dataset.sig = sig; box.innerHTML = fxBoxHTML(m, c, kind); } });
+      document.querySelectorAll('.cons [data-v]').forEach(b => { const n = +b.dataset.v, cn = +m.con; b.classList.toggle('on', n === cn); b.classList.toggle('lit', n > 0 && n <= cn); b.setAttribute('aria-pressed', n === cn); });
+    }
+    // damage sheet for the selected member
+    const sh = $('#sheet');
+    if (sh && ms && c) {
+      const rx = sheetRx[m.id] || 'none';
+      sh.innerHTML = c.talents.map(t => { const lv = effLv(m, c, t.slot); return t.entries.map(e => {
+        const sc = D.entryScale(t, e, lv);
+        const h = Object.assign(HIT(e.lunar ? 'lsd' : 'talent', m.id), { el: e.lunar ? C.LSD[e.lunar].el : effEl(m, e), cat: e.cat, type: e.lunar || '' });
+        if (!e.lunar && C.rxOpts(h.el).some(o => o[0] === rx)) h.rx = rx;
+        const r = C.hit(h, sc, A.team, A.E);
+        return `<tr><th><span class="dot" style="--el:${ELV(r.el)}"></span> ${esc(e.label)}<small>${esc(t.name)}, Lv. ${lv}${e.lunar ? ', ' + esc(e.lunar) : ''}${h.rx !== 'none' ? ', ' + esc(h.rx) : ''}</small></th><td>${esc(scaleText(sc))}</td><td>${fmt(r.nc)}</td><td>${fmt(r.cr)}</td><td><b>${fmt(r.avg)}</b></td></tr>`;
+      }).join(''); }).join('') || `<tr><td colspan="5">This character's talents have no damage numbers.</td></tr>`;
+    }
+    clearTimeout(advT);
+    advT = setTimeout(() => {
+      const box = $('#advice'); if (!box || view !== 'calc' || !box.closest('details').open) return;
+      const list = rollAdvice(S.sel, computeAll().tot).filter(x => x.g > 0.00005);
+      const mxg = list[0] ? list[0].g : 0;
+      box.innerHTML = list.length ? list.slice(0, 6).map(x => `<div class="bar"><div class="bl"><span>${esc(x.n)} +${fmt1(x.v)}${x.u}</span><b>+${(x.g * 100).toFixed(2)}%</b></div><div class="tr"><i style="width:${Math.max(1, x.g / mxg * 100)}%;background:var(--acc)"></i></div></div>`).join('')
+        : `<p class="note">Add rotation hits for ${esc(c ? c.name : 'this character')} to see which stats help most.</p>`;
+    }, 250);
+    // team buff values
+    QB.forEach(d => { const e = document.getElementById('qv-' + d.id); if (e) e.textContent = A.info[d.id] || ''; });
+    // comparison with the pinned DPS
+    const cmp = $('#cmp');
+    if (cmp) {
+      if (pin && pin.dps > 0) { const g = dps / pin.dps - 1; cmp.innerHTML = `${g >= 0 ? '▲' : '▼'} <b>${g >= 0 ? '+' : ''}${(g * 100).toFixed(1)}%</b> vs pinned ${fmt(pin.dps)} DPS`; cmp.className = 'cmp ' + (g >= 0 ? 'up' : 'down'); }
+      else cmp.textContent = '';
+      $('#unpin').hidden = !pin;
+    }
+    ['t_-time', 't_-time2'].forEach(id => { const e = document.getElementById(id); if (e && e !== document.activeElement && num(e.value) !== num(S.time)) e.value = S.time; });
+    const E = A.E;
+    ELS.forEach(e => { const r = (num(E.res[e]) - num(E.shred[e])) / 100, o = document.getElementById('ro-' + e); if (o) o.textContent = `RES ${fmt1(r * 100)}%${num(E.shred[e]) !== num(S.enemy.shred[e]) ? ' with team buffs' : ''} → damage × ${C.resMult(r).toFixed(3)}`; });
+    const df = $('#defo'); if (df) df.textContent = `DEF multiplier for a Lv. 90 character: × ${C.defMult(90, E.lvl, E.dr / 100, E.di / 100).toFixed(3)}${E.dr > 90 ? ' (DEF reduction is capped at 90%)' : ''}`;
+    clearTimeout(dockT); dockT = setTimeout(() => { const k = $('#dock'); if (k) k.textContent = `${fmt(dps)} DPS${pin && pin.dps > 0 ? ` (${dps >= pin.dps ? '+' : ''}${((dps / pin.dps - 1) * 100).toFixed(1)}%)` : ''}, ${fmt(tot)} damage in ${fmt1(time)} s`; }, 300);
+    lastDps = dps;
+    window.__rows = sorted.map(x => ({ Hit: x.s.f && !x.h.name.trim() ? x.s.f.e.label : hname(x.h), Character: x.h.kind === 'lsi' ? 'Team' : memberName(x.h.c), Count: fmt1(cnt(x.h)), 'Average per hit': fmt(x.r.avg), Total: fmt(x.t), Share: pct(tot ? x.t / tot : 0) }));
+  }
+
+  // ---------- browse views ----------
+  const filt = { q: '', el: '', wt: '', r: 0 };
+  function filterBar(kind) {
+    const els = kind === 'char' ? CEL.map(e => `<button type="button" class="chip${filt.el === e ? ' on' : ''}" aria-pressed="${filt.el === e}" data-fel="${e}"><span class="dot" style="--el:${ELV(e)}"></span>${e}</button>`).join('') : '';
+    const wts = kind !== 'set' ? Object.entries(D.WTYPE).map(([k, v]) => `<button type="button" class="chip${filt.wt === k ? ' on' : ''}" aria-pressed="${filt.wt === k}" data-fwt="${k}">${v}</button>`).join('') : '';
+    const rs = (kind === 'char' ? [5, 4] : [5, 4, 3]).map(r => `<button type="button" class="chip${filt.r === r ? ' on' : ''}" aria-pressed="${filt.r === r}" data-fr="${r}">${r}★</button>`).join('');
+    return `<div class="filters"><label class="f search"><span>Search</span><input id="fq" type="search" value="${esc(filt.q)}" placeholder="Name" autocomplete="off"></label><div class="chips">${els}${wts}${rs}</div></div>`;
+  }
+  const matches = (x, kind) => (!filt.q || x.name.toLowerCase().includes(filt.q.toLowerCase())) && (!filt.el || x.el === filt.el) && (!filt.wt || (kind === 'char' ? x.weapon : x.type) === filt.wt) && (!filt.r || (kind === 'set' ? x.rarity : x.rank) === filt.r);
+
+  function charsGrid(pick) {
+    const list = L.chars.filter(x => matches(x, 'char'));
+    const inTeam = new Set(S.team.map(m => m.aid));
+    return list.length ? list.map(x => {
+      const dis = pick && inTeam.has(x.id) && S.team[pick.i].aid !== x.id;
+      return `<${pick ? 'button type="button"' : 'a'} class="ci r${x.rank}" ${pick ? `data-pick="${x.id}"${dis ? ' disabled' : ''}` : `href="#character/${x.id}"`} style="--el:${ELV(x.el)}"><span class="ci-art">${img(x.icon, '')}</span><span class="ci-el" title="${esc(x.el)}"></span><span class="nm">${esc(x.name)}</span>${dis ? '<small class="ci-tag">In party</small>' : ''}</${pick ? 'button' : 'a'}>`;
+    }).join('') : `<p class="note">No characters match.</p>`;
+  }
+  function charsHTML() {
+    return `<section class="page"><div class="sh"><div><h1>Characters</h1><p>All ${L.chars.length} playable characters, newest first. Open one for stats, talent multipliers at every level, passives and constellations.</p></div></div>
+      ${filterBar('char')}<div class="cgrid" id="grid">${charsGrid()}</div></section>`;
+  }
+  async function charPage(id) {
+    let c = CH[id];
+    if (!c) { try { c = CH[id] = await D.loadChar(id); } catch (e) { return `<section class="band"><div class="wrap"><p class="warn">Couldn't load this character. <a href="#characters">Back to characters</a></p></div></section>`; } }
+    const rows = D.LVOPTS.map(lv => { const [l, p] = D.lvParse(lv, 100); const s = D.charLevelStats(c, L.curves.av, l, p); return `<tr><td>${esc(lv)}</td><td>${fmt(s.hp)}</td><td>${fmt(s.atk)}</td><td>${fmt(s.def)}</td><td>${s.sp ? (D.FLAT.has(s.sp) ? fmt1(s.spv) : pct(s.spv)) : ''}</td></tr>`; }).join('');
+    const spn = D.PNAME[D.PROP[c.special]] || 'Bonus stat';
+    const talents = c.talents.map(t => {
+      const lv = t.levels.filter(x => x <= 15);
+      return `<article class="talent"><h3>${img(D.ASSET + t.icon + '.png', '', 'ti')}${esc(t.name)} <small>${esc(SLOTN[t.slot])}</small></h3><p class="desc">${esc(t.desc)}</p>
+        ${t.lines.length ? `<div class="scroll"><table><thead><tr><th>Attribute</th>${lv.map(x => `<th>Lv. ${x}</th>`).join('')}</tr></thead><tbody>${t.lines.map(ln => `<tr><th>${esc(ln.label)}</th>${lv.map(x => `<td>${esc(D.fillTemplate(ln.tmpl, (t.promote[String(x)] || {}).params || []))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}</article>`;
+    }).join('');
+    return `<section class="char-hero r${c.rank}" style="--el:${ELV(c.el)}">
+      <div class="ch-art">${img(c.splash, c.name, 'art')}${YT.chars[c.name] && !quietVideo() ? bgVideo(YT.chars[c.name], 'ch-video') : ''}</div>
+      <div class="ch-info"><p class="meta"><span class="tag el"><span class="dot"></span>${esc(c.el)}</span><span class="tag">${esc(c.wname)}</span><span class="stars" aria-label="${c.rank} stars">${stars(c.rank)}</span></p><h1>${esc(c.name)}</h1>${c.title ? `<p class="ttl">${esc(c.title)}</p>` : ''}${c.detail ? `<p class="lede">${esc(c.detail)}</p>` : ''}
+      <div class="acts"><button type="button" class="pri" data-a="addteam" data-id="${esc(c.id)}">Add to my party</button>${YT.chars[c.name] ? `<button type="button" class="sec" data-yt="${esc(YT.chars[c.name])}" data-ytt="${esc(c.name)}: official video">Watch with sound</button>` : ''}<a class="btn sec" href="#characters">All characters</a></div></div>
+    </section>
+    <section class="page">
+      <div class="panel"><h2>Base stats</h2><p class="note">Before weapon and artifacts. The level after the slash is the cap after ascending.</p>
+      <div class="scroll"><table class="num"><thead><tr><th>Level</th><th>Base HP</th><th>Base ATK</th><th>Base DEF</th><th>${esc(spn)}</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+      <div class="panel"><h2>Talents</h2>${talents}</div>
+      <div class="two-col">
+        <div class="panel"><h2>Passive talents</h2>${c.passives.map(p => `<article class="pass"><h3>${img(p.icon, '', 'ti')}${esc(p.name)}</h3><p class="desc">${esc(p.desc)}</p></article>`).join('')}</div>
+        <div class="panel"><h2>Constellations</h2>${c.cons.map((p, i) => `<article class="pass"><h3>${img(p.icon, '', 'ti')}<span class="cn">C${i + 1}</span>${esc(p.name)}</h3><p class="desc">${esc(p.desc)}</p></article>`).join('')}</div>
+      </div>
+    </section>`;
+  }
+  // Weapon page: wish art, stats at every level, the passive at each refinement with what the calculator
+  // applies, ascension and refinement costs, who can wield it, and its story.
+  async function weaponPage(id) {
+    let w = WP[id];
+    if (!w) { try { w = WP[id] = await D.loadWeapon(id); } catch (e) { return `<section class="band"><div class="wrap"><p class="warn">Couldn't load this weapon. <a href="#weapons">Back to weapons</a></p></div></section>`; } }
+    const raw = w.raw, li = L.weapons.find(x => x.id === String(id)) || {};
+    const tname = li.tname || D.WTYPE[w.type] || w.type;
+    const art = D.ASSET + 'UI_Gacha_EquipIcon_' + String(raw.icon).replace(/^UI_EquipIcon_/, '') + '.png';
+    const lvls = D.LVOPTS.filter(x => { const [l] = D.lvParse(x, 100); const cap = x.includes('/') ? +x.split('/')[1] : l; return cap <= w.maxCap; });
+    const at = x => { const [l, p] = D.lvParse(x, w.maxCap); return D.weaponLevelStats(w, L.curves.w, l, p); };
+    const top = at(lvls[lvls.length - 1] || '90/90'), spName = top.sp ? D.PNAME[top.sp] : '';
+    const spv = s => D.FLAT.has(s.sp) ? fmt1(s.spv) : pct(s.spv);
+    const rows = lvls.map(x => { const s = at(x); return `<tr><td>Lv. ${esc(x)}</td><td>${fmt(s.atk)}</td>${top.sp ? `<td>${spv(s)}</td>` : ''}</tr>`; }).join('');
+    // the passive at each refinement, and the bonuses the calculator reads from it
+    const fxC = { el: 'Own element' };
+    const passive = w.passive ? [1, 2, 3, 4, 5].map(r => {
+      const fx = D.readEffects(w.passive.text(r));
+      return `<article class="pass"><h3><span class="cn">R${r}</span>${esc(w.passive.name)}</h3><p class="desc">${esc(w.passive.text(r))}</p>${fx.length ? `<p class="fxp">${fx.map(e => `<span>${esc(fxLabel(e, fxC))}</span>`).join('')}</p>` : ''}</article>`;
+    }).join('') : '<p class="note">This weapon has no passive.</p>';
+    // ascension: the materials and Mora for each phase, and the total
+    const phases = (raw.upgrade.promote || []).filter(p => p.costItems);
+    const ids = [...new Set(phases.flatMap(p => Object.keys(p.costItems)))];
+    const mats = Object.fromEntries(await Promise.all(ids.map(async m => { try { const d = await D.get('en/material/' + m); return [m, { name: D.clean(d.name), icon: D.ASSET + d.icon + '.png', rank: d.rank || 1 }]; } catch (e) { return [m, { name: `Item ${m}`, icon: '', rank: 1 }]; } })));
+    const matChip = (m, n) => `<span class="mat r${mats[m].rank}" title="${esc(mats[m].name)}">${img(mats[m].icon, mats[m].name)}<b>×${fmt(n)}</b></span>`;
+    let prevCap = 20; const total = {}; let mora = 0;
+    const ascRows = phases.map(p => {
+      const from = prevCap; prevCap = p.unlockMaxLevel; mora += p.coinCost || 0;
+      Object.entries(p.costItems).forEach(([m, n]) => { total[m] = (total[m] || 0) + n; });
+      return `<tr><td>Lv. ${from} → ${p.unlockMaxLevel}</td><td class="mats">${Object.entries(p.costItems).map(([m, n]) => matChip(m, n)).join('')}</td><td>${fmt(p.coinCost || 0)}</td></tr>`;
+    }).join('');
+    const totRow = phases.length ? `<tr class="tot"><td>Total</td><td class="mats">${Object.entries(total).map(([m, n]) => matChip(m, n)).join('')}</td><td>${fmt(mora)}</td></tr>` : '';
+    const ref = Array.isArray(raw.upgrade.awakenCost) ? raw.upgrade.awakenCost : [];
+    // story
+    let story = '';
+    const sid = Array.isArray(raw.storyId) ? raw.storyId[0] : raw.storyId;
+    if (sid) { try { const s = await D.get('en/readable/Weapon' + sid); story = D.clean(typeof s === 'string' ? s : (s && (s.content || s.text)) || '').trim(); } catch (e) { story = ''; } }
+    // who can use it
+    const users = L.chars.filter(c => c.weapon === w.type).sort((a, b) => b.rank - a.rank || a.name.localeCompare(b.name));
+    const party = S.team.map((m, i) => ({ m, i, c: charOf(m) })).filter(x => x.c && x.c.weapon === w.type);
+    const equip = party.length ? party.map(x => `<button type="button" class="${x.m.w.id === String(id) ? 'sec' : 'pri'}" data-a="equipw" data-id="${esc(String(id))}" data-i="${x.i}"${x.m.w.id === String(id) ? ' disabled' : ''}>${x.m.w.id === String(id) ? `${esc(x.c.name)} has it` : `Equip on ${esc(x.c.name)}`}</button>`).join('') : `<p class="note">No one in your party uses a ${esc(tname.toLowerCase())}.</p>`;
+    return `<section class="char-hero weapon-hero r${w.rank}">
+      <div class="wp-art"><span class="wp-rays" aria-hidden="true"></span><span class="wp-glow" aria-hidden="true"></span>
+        <img class="wp-type" src="${D.ASSET}UI_GachaTypeIcon_${{ WEAPON_SWORD_ONE_HAND: 'Sword', WEAPON_CLAYMORE: 'Claymore', WEAPON_POLE: 'Pole', WEAPON_CATALYST: 'Catalyst', WEAPON_BOW: 'Bow' }[w.type] || 'Sword'}.png" alt="" aria-hidden="true" onerror="this.remove()">
+        <span class="wp-dust" aria-hidden="true">${Array.from({ length: 22 }, () => `<i style="--x:${(Math.random() * 100).toFixed(1)}%;--d:${(-Math.random() * 9).toFixed(2)}s;--t:${(6 + Math.random() * 6).toFixed(2)}s;--s:${(2 + Math.random() * 3).toFixed(1)}px;--w:${(Math.random() * 40 - 20).toFixed(0)}px"></i>`).join('')}</span><img class="art fade" src="${esc(art)}" alt="${esc(w.name)}" onerror="this.onerror=null;this.src='${esc(w.icon)}'"></div>
+      <div class="ch-info"><p class="meta"><span class="tag">${esc(tname)}</span>${spName ? `<span class="tag">${esc(spName)}</span>` : ''}<span class="stars" aria-label="${w.rank} stars">${stars(w.rank)}</span></p><h1>${esc(w.name)}</h1>
+      <p class="wp-key"><span><b>${fmt(top.atk)}</b> base ATK</span>${top.sp ? `<span><b>${spv(top)}</b> ${esc(spName)}</span>` : ''}<small>at Lv. ${esc(lvls[lvls.length - 1] || '90/90')}</small></p>
+      ${w.desc ? `<p class="lede">${esc(w.desc)}</p>` : ''}
+      <div class="acts">${equip}<a class="btn sec" href="#weapons">All weapons</a></div></div>
+    </section>
+    <section class="page">
+      <div class="two-col">
+        <div class="panel"><h2>Stats by level</h2><p class="note">The level after the slash is the cap after ascending.</p>
+        <div class="scroll"><table class="num"><thead><tr><th>Level</th><th>Base ATK</th>${top.sp ? `<th>${esc(spName)}</th>` : ''}</tr></thead><tbody>${rows}</tbody></table></div></div>
+        <div class="panel"><h2>Passive at each refinement</h2>${w.passive ? '<p class="note">Gold labels are the bonuses the calculator applies on its own, assuming the effect is active with full stacks.</p>' : ''}${passive}
+        ${ref.length ? `<p class="note">Refining costs ${ref.map((n, i) => `${fmt(n)} Mora for R${i + 2}`).join(', ')}, plus a copy of the weapon each time.</p>` : ''}</div>
+      </div>
+      ${phases.length ? `<div class="panel"><h2>Ascension materials</h2><div class="scroll"><table class="asc"><thead><tr><th>Phase</th><th>Materials</th><th>Mora</th></tr></thead><tbody>${ascRows}${totRow}</tbody></table></div></div>` : ''}
+      <div class="panel"><h2>Who can wield it</h2><p class="note">Every ${esc(tname.toLowerCase())} user, ${users.length} in all.</p><div class="cgrid sm">${users.map(x => `<a class="ci r${x.rank}" href="#character/${x.id}" style="--el:${ELV(x.el)}"><span class="ci-art">${img(x.icon, '')}</span><span class="ci-el" title="${esc(x.el)}"></span><span class="nm">${esc(x.name)}</span></a>`).join('')}</div></div>
+      ${story ? `<div class="panel"><h2>Story</h2><p class="desc story">${esc(story)}</p></div>` : ''}
+    </section>`;
+  }
+  function weaponsList() {
+    const list = L.weapons.filter(x => matches(x, 'weapon'));
+    return list.length ? list.map(w => `<a class="wi wl" href="#weapon/${w.id}"><span class="pic r${w.rank}">${img(w.icon, '')}</span><span class="wn"><b>${esc(w.name)}</b><span class="wm"><span class="stars">${stars(w.rank)}</span><span>${esc(w.tname)}</span>${w.sp ? `<span>${esc(D.PNAME[w.sp])}</span>` : ''}</span></span><span class="go" aria-hidden="true">›</span></a>`).join('') : `<p class="note">No weapons match.</p>`;
+  }
+  function weaponsHTML() {
+    return `<section class="page"><div class="sh"><div><h1>Weapons</h1><p>All ${L.weapons.length} weapons. Open one for its stats, its passive at every refinement, ascension materials and story.</p></div></div>
+      ${filterBar('weapon')}<div class="wlist" id="grid">${weaponsList()}</div></section>`;
+  }
+  async function fillWeapon(id) {
+    const box = document.getElementById('wd-' + id); if (!box || box.dataset.done) return;
+    try {
+      const w = WP[id] || (WP[id] = await D.loadWeapon(id));
+      const [l, p] = D.lvParse('90/90', w.maxCap); const s = D.weaponLevelStats(w, L.curves.w, l, p);
+      box.innerHTML = `<p class="fin">At Lv. ${l}: base ATK ${fmt(s.atk)}${s.sp ? ` · ${esc(D.PNAME[s.sp])} ${D.FLAT.has(s.sp) ? fmt(s.spv) : pct(s.spv)}` : ''}</p>${w.passive ? [1, 2, 3, 4, 5].map(r => `<p class="ptxt"><b>R${r} · ${esc(w.passive.name)}</b> ${esc(w.passive.text(r))}</p>`).join('') : '<p class="note">No passive.</p>'}`;
+      box.dataset.done = '1';
+    } catch (e) { box.textContent = "Couldn't load this weapon."; }
+  }
+  function setsList() {
+    const list = L.sets.filter(x => matches(x, 'set'));
+    return list.length ? list.map(s => `<article class="setc">${img(s.icon, '', 'si')}<div><h3>${esc(s.name)} <small>up to ${s.rarity}★</small></h3>${s.two ? `<p><b>2-piece</b> ${esc(s.two)}</p><p><b>4-piece</b> ${esc(s.four)}</p>` : `<p><b>1-piece</b> ${esc(s.one)}</p>`}</div></article>`).join('') : `<p class="note">No sets match.</p>`;
+  }
+  function setsHTML() {
+    return `<section class="page"><div class="sh"><div><h1>Artifact sets</h1><p>All ${L.sets.length} sets with their 2-piece and 4-piece effects.</p></div></div>${filterBar('set')}<div class="slist" id="grid">${setsList()}</div></section>`;
+  }
+  function aboutHTML() { return $('#about-tpl').innerHTML; }
+
+  // ---------- landing page ----------
+  const splashOf = c => c.icon.replace('UI_AvatarIcon_', 'UI_Gacha_AvatarImg_');
+  const plain = c => !String(c.id).includes('-');
+  // ---------- official videos and endgame guides ----------
+  // Trailers are embedded from the official Genshin Impact YouTube channel (never downloaded or re-hosted).
+  // Update these lists each version; IDs were checked against YouTube's oEmbed for the channel name.
+  const YT = {
+    hero: 'v-8PXQzDsRg',                                  // Version 7.3 "The World She Loves" trailer
+    gallery: [
+      ['v-8PXQzDsRg', 'Version 7.3 "The World She Loves" trailer'],
+      ['sjFzNk_wbEM', 'Character trailer: Anastasya, "Dawnbreak"'],
+      ['FKS98trxNgM', 'Character trailer: Danica, "Whirling Anchorblade"'],
+      ['9OHKzmmq2e8', 'Character trailer: Mitya, "Everything\'s in Order"'],
+      ['DBgFuu5Lrww', 'Character trailer: Vesna, "Spring Morning Dance"'],
+      ['6gFCnMLSw-Y', 'Version 7.2 "Hour of Ruin" trailer']
+    ],
+    // each character's official trailer or demo, played as the intro on their page. Taken from the official channel's
+    // Character Demo, Character Teaser and Snezhnaya Trailers playlists and checked with oEmbed (uploader and title).
+    // Launch characters without a wide official video keep their splash art.
+    chars: { Aino: 'POc2ByGpsW0', Albedo: 'A3U51KyZLxE', Alhaitham: '6XbHqN8Cs60', Aloy: 'NQBk9S1fpcw', Alyosha: 'h6fP4pv6sIo', Anastasya: 'sjFzNk_wbEM', 'Arataki Itto': 'iXeJ94AFZDw', Arlecchino: 'TnYFVP3c_bs', Baizhu: 'HtiJkMsNtHg', Bennett: 'tW8EDwoW80k', Candace: '-n5ZlOtLzKU', Charlotte: 'MDgHVVPqVmU', Chasca: 'dRbFN8hrCLs', Chevreuse: 'J7gnFCdZNmU', Chiori: 'lFlgRCLUYNY', Citlali: 'aac4tq2Y7MQ', Clorinde: 'lXcn3yr7VQ4', Collei: 'J-nGm9BmKtE', Columbina: 'WsYsNoNjbaw', Cyno: 'J9WuPBOC_S8', Dahlia: 'KKAZiyeTUQQ', Danica: 'FKS98trxNgM', Dehya: 'AKDz1h2871E', Diona: '9cti_Dwd3Hc', Dori: 'P08q5Y7r9Z4', Durin: 'MOkyO-PYAGY', Emilie: 'bSCzO5pcp0w', Escoffier: '1yMiRtdOVmM', Eula: 'Go7SeJ-yOL4', Faruzan: '0grd767X4Jg', Fischl: '3VtfVPCbNzk', Flins: 'bxya0iOjQMk', Freminet: 'mdFtOZNcj9Y', Furina: 'EN79SfbcvIE', Gaming: 'QQpPDeqUxrg', Ganyu: 'FHRXP8ceeBU', Gorou: 'O9Z96Mg-pk0', 'Hu Tao': 'qrH9vMZBwAk', Iansan: 'e1F-tQKeuOw', Ifa: 'sQrF4WV942k', Illuga: 'qoF5VjO0_iE', Ineffa: 's-n9weZtcN0', Jahoda: '5nQUNbAvCGE', Kachina: 'uKr_9h79yf0', 'Kaedehara Kazuha': 'zif0Lmhrivc', Kaeya: 'M2blSYJ6hrE', 'Kamisato Ayaka': '5RCsr1Y8UZA', 'Kamisato Ayato': 'KxMs7IsSTgs', Kaveh: 'MciOgsEOHZM', Keqing: 'rPLh5QAedUE', Kinich: 'dz0w5JRG3jY', Kirara: 'hkUFz8n4rUU', Klee: 'C_duDk5e8yU', 'Kujou Sara': 'RPAoXtU5Kgg', 'Kuki Shinobu': '13fviLTc0Aw', 'Lan Yan': '4pvAszQHJvc', Lauma: 'CpWtxWvbOK0', Layla: 'mXFg0bsuvcs', Linnea: 'G3VvCIa-jB0', Lohen: 'PYA-iyy2fxA', Lynette: '0b_9wOmgiIA', Lyney: 'InFM4OvLbxk', Mavuika: 'fd5vxULcZYw', Mika: 'U8EWojkDwPc', Mitya: '9OHKzmmq2e8', Mona: 'QUioSVENXcI', Mualani: 'lmZvYv-pQVk', Nahida: 'dpZhGzZ3hNc', Navia: 'o1EEvbQXe6Y', Nefer: 'jcFd1qbRg_I', Neuvillette: 'v2QSNQXRSkE', Nicole: '-8JSKIEGYyo', Nilou: 'P5DeAD_uXE0', Odette: 'eMBXOgXC48M', Ororon: 'cLhXZ_CYuVg', Prune: 'ZtW1XtqT4nw', Qiqi: '_ndVJlqBYLY', 'Raiden Shogun': 'mvrW4aKwAXw', Rosaria: 'KJwOW1zS8UM', Sandrone: 'x4YPOr0fGYo', 'Sangonomiya Kokomi': 'fVf0RB3nvOU', Sayu: 'PXp8qKZeHeY', Sethos: 'XmmoxwtnERU', Shenhe: 'piiSGbsxMRQ', 'Shikanoin Heizou': 'mp-u0LmUikU', Sigewinne: '_QusNJbJK7I', Skirk: 'IWa3Xvn2MhQ', Thoma: 'HPoeE5PRWTw', Tighnari: 'oSSCRUmaquo', Valeriy: 'vtOodOYxzp0', Varesa: 'vgdhWQ5aL0s', Varka: '_Q-i5CA0ogM', Venti: 'TSsWsCdiiPI', Vesna: 'DBgFuu5Lrww', Vodyanitsa: '8Ty-Btue6OI', Wanderer: 'NHEE_-87mNE', Wriothesley: 'kdQOis0VRoo', Xiangling: 'TvqGRUWm8qE', Xianyun: '4vlTklgTWaQ', Xiao: 'sjozpa9DsZU', Xilonen: '5KxK37KN7Hk', Xinyan: 'MXSgda3ySTg', 'Yae Miko': '4yFiBhNIWYo', Yanfei: 'y43rmAQ-l_M', Yaoyao: 'JTVQdw8jDp0', Yelan: 'MDpYYzMvnHI', Yoimiya: 'dn8etqEPtFg', 'Yumemizuki Mizuki': 'Qsu1tKL16Do', 'Yun Jin': 'YxIa114Od84', Zhongli: '4oBpaBEMBIM', Zibai: '6iE9Gwiuz3E' }
+  };
+  // Community guides for the endgame modes, shown in the footer. "Newest" opens YouTube sorted by upload date.
+  const ENDGAME = [
+    { title: 'Spiral Abyss', q: 'genshin impact spiral abyss guide', vids: [['3iXlSzOjAhg', 'How to beat the 7.3 Spiral Abyss, F2P guide', 'Mr. Mondstadt'], ['8wDAPVY8QvA', '7.2 Spiral Abyss guide', 'Watchful']] },
+    { title: 'Stygian Onslaught', q: 'genshin impact stygian onslaught', vids: [['CAoqzr9gxeU', '7.2 Dire Stygian Onslaught', 'Mayaona'], ['tmjCi0NRQPk', 'C0R1 Dire, 7.2 Stygian Onslaught', 'San']] }
+  ];
+  const ytThumb = id => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+  const ytEmbed = (id, bg) => `https://www.youtube-nocookie.com/embed/${id}?` + (bg
+    ? `autoplay=1&mute=1&loop=1&playlist=${id}&controls=0&disablekb=1&fs=0&iv_load_policy=3&modestbranding=1&playsinline=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`
+    : 'autoplay=1&rel=0&modestbranding=1&playsinline=1');
+  // A muted background video, shown only once YouTube reports it's playing (plus a moment for its title overlay to
+  // clear), so a blocked or slow video never covers what's underneath.
+  const bgVideo = (id, cls) => `<div class="ytwrap ${cls}" aria-hidden="true"><iframe class="ytbg" src="${ytEmbed(id, true)}" title="" tabindex="-1" allow="autoplay; encrypted-media"></iframe></div>`;
+  addEventListener('message', e => {
+    if (!/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin)) return;
+    let d; try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (er) { return; }
+    const st = d && (d.event === 'onStateChange' ? d.info : d.info && d.info.playerState);
+    if (st !== 1) return;
+    document.querySelectorAll('iframe.ytbg').forEach(f => { const w = f.closest('.ytwrap'); if (f.contentWindow === e.source && w && !w.dataset.t) w.dataset.t = setTimeout(() => w.classList.add('playing'), 2600); });
+  });
+  const ytListen = f => { const ping = () => { try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*'); } catch (er) { /* not ready */ } }; f.addEventListener('load', () => { ping(); setTimeout(ping, 700); setTimeout(ping, 2000); }); };
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) (n.matches('iframe.ytbg') ? [n] : n.querySelectorAll('iframe.ytbg')).forEach(ytListen); }))).observe(document.documentElement, { childList: true, subtree: true });
+  const vidCard = (id, title, by) => `<button type="button" class="vcard" data-yt="${esc(id)}" data-ytt="${esc(title)}"><span class="vthumb"><img class="fade" src="${ytThumb(id)}" alt="" loading="lazy" decoding="async"><span class="vplay" aria-hidden="true"></span></span><span class="vt"><b>${esc(title)}</b>${by ? `<small>${esc(by)}</small>` : ''}</span></button>`;
+  const quietVideo = () => calm() || (navigator.connection && navigator.connection.saveData);
+  function openVideo(id, title) {
+    const d = $('#vbox'), f = $('#vframe'); if (!d || !f) { window.open('https://www.youtube.com/watch?v=' + id, '_blank', 'noopener'); return; }
+    f.innerHTML = `<iframe src="${ytEmbed(id)}" title="${esc(title || 'Video')}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+    $('#vtitle').textContent = title || '';
+    if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+  }
+  function closeVideo() { const d = $('#vbox'); if (!d) return; $('#vframe').innerHTML = ''; if (d.close && d.open) d.close(); else d.removeAttribute('open'); }
+  function endgameHTML() {
+    return `<h2>Endgame guides</h2><p class="note">Community videos for the current cycle. Open the newest for this week's lineup.</p>
+      <div class="eg">${ENDGAME.map(g => `<div class="egc"><div class="sh"><h3>${esc(g.title)}</h3><a class="btn sec sm" href="https://www.youtube.com/results?search_query=${encodeURIComponent(g.q)}&sp=CAI%253D" target="_blank" rel="noopener">Newest on YouTube</a></div>
+        <div class="vrow">${g.vids.map(v => vidCard(v[0], v[1], v[2])).join('')}</div></div>`).join('')}</div>`;
+  }
+
+  function homeHTML() {
+    const feat = L ? L.chars.filter(c => c.rank === 5 && plain(c)).slice(0, 6) : [];
+    const newest = L ? L.chars.filter(plain).slice(0, 8) : [];
+    // Sparks that drift up around the featured character, in their element colour.
+    const sparks = Array.from({ length: 18 }, (_, k) => `<i class="pt" style="--x:${(k * 37) % 100}%;--s:${4 + (k * 7) % 7}px;--t:${5 + (k * 3) % 6}s;--dl:${-((k * 1.7) % 6).toFixed(1)}s"></i>`).join('');
+    const stage = feat.length ? `<div class="sparks" aria-hidden="true">${sparks}</div>` + feat.map((c, i) => `<figure class="slide${i === 0 ? ' on' : ''}" style="--el:${ELV(c.el)}" aria-hidden="${i !== 0}">
+        <span class="aura" aria-hidden="true"></span>
+        <span class="float"><img class="fade" src="${esc(splashOf(c))}" alt="${esc(c.name)}" decoding="async"${i ? ' loading="lazy"' : ''} onerror="this.style.visibility='hidden'"></span>
+        <figcaption><span class="tag el"><span class="dot"></span>${esc(c.el)}</span><b>${esc(c.name)}</b><a href="#character/${esc(c.id)}">See talents</a></figcaption>
+      </figure>`).join('') + `<div class="sdots">${feat.map((c, i) => `<button type="button" class="sdot${i === 0 ? ' on' : ''}" data-show="${i}" aria-label="Show ${esc(c.name)}"></button>`).join('')}</div>`
+      : '<div class="slide on skel"></div>';
+    return `
+<section class="home-hero">
+  ${quietVideo() ? '' : bgVideo(YT.hero, 'hh-video')}
+  <div class="hh-txt">
+    <h1 aria-label="See how hard your team really hits.">${'See how hard your team really hits.'.split(' ').map((w, i) => `<span class="w" aria-hidden="true" style="--d:${i}">${w}</span>`).join(' ')}</h1>
+    <p class="lede">Pick four characters and get a DPS estimate right away. Then match levels, weapons and artifacts to your game, and the number changes as you go.</p>
+    <div class="acts"><a class="btn pri" href="#calc">Open the calculator</a><a class="btn sec" href="#characters">Browse characters</a></div>
+    <p class="hint">${L ? `${L.chars.length} characters, ${L.weapons.length} weapons and ${L.sets.length} artifact sets, loaded live, so new releases show up on their own.` : 'Loading characters, weapons and artifacts…'}</p>
+  </div>
+  <div class="stage" id="stage" aria-label="Newest five-star characters" style="--el:${feat[0] ? ELV(feat[0].el) : 'var(--gold)'}">${stage}</div>
+</section>
+<section class="home-sec reveal" id="yourteam" hidden></section>
+<section class="home-sec reveal">
+  <h2>Three steps</h2>
+  <ol class="steps">
+    <li><b>Pick your party</b><span>Choose four characters. Their real stats and talents load for you.</span></li>
+    <li><b>Match your builds</b><span>Set levels, weapons and artifacts, or import them from Genshin Optimizer.</span></li>
+    <li><b>Read your DPS</b><span>A rotation is estimated for you, and the number updates the moment you change anything.</span></li>
+  </ol>
+</section>
+<section class="home-sec reveal">
+  <div class="sh"><h2>Watch the latest from Teyvat</h2><a class="btn sec" href="https://www.youtube.com/@GenshinImpact/videos" target="_blank" rel="noopener">Official channel</a></div>
+  <div class="vgrid">${YT.gallery.map(v => vidCard(v[0], v[1], 'Genshin Impact')).join('')}</div>
+</section>
+${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest characters</h2><a class="btn sec" href="#characters">See all ${L.chars.length}</a></div>
+  <div class="cgrid">${newest.map((x, k) => `<a class="ci r${x.rank}" href="#character/${x.id}" style="--el:${ELV(x.el)};--i:${k}"><span class="ci-art">${img(x.icon, '')}</span><span class="ci-el" title="${esc(x.el)}"></span><span class="nm">${esc(x.name)}</span></a>`).join('')}</div></section>` : ''}`;
+  }
+  // Your saved party with its DPS, worked out live from the same numbers as the calculator.
+  async function fillYourTeam() {
+    const box = $('#yourteam'); if (!box || !L) return;
+    await ensureAll();
+    if (view !== 'home') return;
+    const ms = filled(); if (!ms.length) { box.hidden = true; return; }
+    syncAuto();
+    const A = computeAll(), time = Math.max(0.1, num(S.time, 20));
+    box.innerHTML = `<div class="yt"><div class="yt-t"><h2>Your party</h2><p class="hint">Saved in this browser. The DPS updates as soon as you change anything.</p></div>
+      <div class="yt-ics">${ms.map(m => { const c = charOf(m); return `<span class="pic r${c.rank}" title="${esc(c.name)}">${img(c.icon, c.name)}</span>`; }).join('')}</div>
+      <p class="yt-dps"><b id="ytdps">0</b><small>team DPS</small></p>
+      <a class="btn pri" href="#calc">Continue</a></div>`;
+    box.hidden = false;
+    tween($('#ytdps'), A.tot / time);
+  }
+  let showT = 0, showI = 0;
+  function stopShow() { clearInterval(showT); showT = 0; }
+  function showSlide(i) {
+    const s = [...document.querySelectorAll('#stage .slide')]; if (!s.length) return;
+    showI = (i + s.length) % s.length;
+    s.forEach((x, k) => { x.classList.toggle('on', k === showI); x.setAttribute('aria-hidden', k !== showI); });
+    const st = $('#stage'); if (st) st.style.setProperty('--el', s[showI].style.getPropertyValue('--el'));
+    document.querySelectorAll('#stage .sdot').forEach((d, k) => d.classList.toggle('on', k === showI));
+  }
+  // Sections slide in the first time they scroll into view.
+  const revealer = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); revealer.unobserve(e.target); } }), { threshold: 0.12 }) : null;
+  function observeReveals() {
+    document.querySelectorAll('.reveal:not(.in)').forEach(el => { if (revealer && !calm()) revealer.observe(el); else el.classList.add('in'); });
+  }
+  function startShow() {
+    stopShow(); showI = 0;
+    if (calm()) return;
+    showT = setInterval(() => { if (!document.hidden && view === 'home') showSlide(showI + 1); }, 5200);
+  }
+  document.addEventListener('pointermove', e => {
+    const st = e.target.closest && e.target.closest('#stage'); if (!st || calm()) return;
+    const r = st.getBoundingClientRect();
+    st.style.setProperty('--mx', ((e.clientX - r.left) / r.width - 0.5).toFixed(3));
+    st.style.setProperty('--my', ((e.clientY - r.top) / r.height - 0.5).toFixed(3));
+  });
+  // A change saved in another tab shows up here too.
+  addEventListener('storage', e => {
+    if (e.key !== STATE_KEY || !e.newValue) return;
+    try { const s = norm(JSON.parse(e.newValue)); if (!s) return; S = s; rotSig = ''; } catch (er) { return; }
+    if (view === 'home') fillYourTeam(); else if (view === 'calc') ensureAll().then(() => { renderCalcParts(); });
+  });
+  function refreshGrid() {
+    const g = $('#grid'); if (!g) return;
+    if (view === 'characters') g.innerHTML = charsGrid();
+    if (view === 'weapons') g.innerHTML = weaponsList();
+    if (view === 'artifacts') g.innerHTML = setsList();
+    document.querySelectorAll('.filters .chip').forEach(b => {
+      const on = (b.dataset.fel && filt.el === b.dataset.fel) || (b.dataset.fwt && filt.wt === b.dataset.fwt) || (b.dataset.fr && filt.r === +b.dataset.fr);
+      b.classList.toggle('on', !!on); b.setAttribute('aria-pressed', !!on);
+    });
+  }
+
+  // ---------- picker dialog ----------
+  let pick = null;
+  function openPicker(kind, i) {
+    const dlg = $('#pick');
+    pick = { kind, i };
+    Object.assign(filt, { q: '', el: '', wt: '', r: 0 });
+    const m = S.team[i], c = charOf(m);
+    if (kind === 'weapon' && c) filt.wt = c.weapon;
+    dlg.innerHTML = `<div class="pk"><div class="pkh"><h2>${kind === 'char' ? 'Choose a character' : `Choose a weapon for ${esc(c.name)}`}</h2><button type="button" data-close>Close</button></div>
+      ${kind === 'char' ? filterBar('char') : `<div class="filters"><label class="f search"><span>Search</span><input id="fq" type="search" placeholder="Name" autocomplete="off"></label><div class="chips">${[5, 4, 3].map(r => `<button type="button" class="chip" aria-pressed="false" data-fr="${r}">${r}★</button>`).join('')}</div></div>`}
+      <div class="${kind === 'char' ? 'cgrid' : 'wgrid'}" id="pgrid"></div></div>`;
+    renderPick();
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+    const q = $('#fq', dlg); if (q && matchMedia('(pointer:fine)').matches) q.focus();
+  }
+  function renderPick() {
+    const g = $('#pgrid'); if (!g || !pick) return;
+    if (pick.kind === 'char') g.innerHTML = charsGrid(pick);
+    else {
+      const list = L.weapons.filter(w => w.type === filt.wt && (!filt.q || w.name.toLowerCase().includes(filt.q.toLowerCase())) && (!filt.r || w.rank === filt.r));
+      g.innerHTML = list.map(w => `<button type="button" class="wi-b" data-pick="${w.id}"><span class="pic r${w.rank}">${img(w.icon, '')}</span><span><b>${esc(w.name)}</b><small>${stars(w.rank)}${w.sp ? ' · ' + esc(D.PNAME[w.sp]) : ''}</small></span></button>`).join('') || '<p class="note">No weapons match.</p>';
+    }
+    document.querySelectorAll('#pick .chip').forEach(b => {
+      const on = (b.dataset.fel && filt.el === b.dataset.fel) || (b.dataset.fwt && filt.wt === b.dataset.fwt) || (b.dataset.fr && filt.r === +b.dataset.fr);
+      b.classList.toggle('on', !!on); b.setAttribute('aria-pressed', !!on);
+    });
+  }
+  function closePicker() { const d = $('#pick'); if (d.close) d.close(); else d.removeAttribute('open'); pick = null; }
+  async function choose(id) {
+    if (!pick) return;
+    const { kind, i } = pick; closePicker();
+    const m = S.team[i];
+    if (kind === 'char') await setChar(i, id);
+    else { m.w.id = id; m.w.r = 1; m.fx = Object.fromEntries(Object.entries(m.fx || {}).filter(([k]) => !k.startsWith('w-'))); await ensure(m); const w = WP[id]; if (w) m.w.lv = w.maxCap < 90 ? `${w.maxCap}/${w.maxCap}` : '90/90'; }
+    renderCalcParts(); commit();
+    const t = document.querySelector(`.tab[data-slot="${i}"]`); if (t) t.focus({ preventScroll: true });
+  }
+  async function setChar(i, id) {
+    const m = S.team[i], old = m.aid;
+    if (old === id) return;
+    const removed = S.hits.filter(h => h.c === m.id && h.src).length;
+    S.hits = S.hits.filter(h => !(h.c === m.id && h.src));
+    Object.assign(m, MEMBER(i), { aid: id });
+    S.sel = i; summoned.add(i);
+    await ensure(m);
+    const c = charOf(m);
+    if (c) {
+      const fiveCrit = L.weapons.find(w => w.type === c.weapon && w.rank === 4 && w.sp === 'cr') || L.weapons.find(w => w.type === c.weapon && w.rank === 4) || L.weapons.find(w => w.type === c.weapon);
+      if (fiveCrit) { m.w.id = fiveCrit.id; await ensure(m); }
+      if (D.PROP[c.special] === 'hpP') { m.a.sands = 'hpP'; } else if (D.PROP[c.special] === 'em') { m.a.sands = 'em'; }
+    }
+    if (S.rot === 'custom' && c) say(`${c.name} has no hits in your own rotation yet. Add some on the Rotation tab, or switch it to Estimated for me.`);
+    else if (removed) say(`Removed ${removed} rotation rows from the previous character. Undo brings them back.`);
+  }
+
+  // ---------- router ----------
+  const NAV = ['home', 'calc', 'characters', 'weapons', 'artifacts', 'about'];
+  let introDone = false;
+  async function render() {
+    const v = $('#view');
+    const nav = () => {
+      document.body.dataset.view = view;
+      document.querySelectorAll('.nav a').forEach(a => { if (a.getAttribute('href') === '#' + (view === 'character' ? 'characters' : view === 'weapon' ? 'weapons' : view)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    };
+    stopShow();
+    if (view === 'home') {
+      await swap(() => { nav(); v.innerHTML = homeHTML(); });
+      document.title = 'Genshin DPS Calculator';
+      startShow(); observeReveals(); fillYourTeam(); return;
+    }
+    if (view === 'about') { await swap(() => { nav(); v.innerHTML = aboutHTML(); }); document.title = 'How it works · Genshin DPS Calculator'; return; }
+    if (!L) { nav(); v.innerHTML = loadingHTML(); return; }
+    if (view === 'calc') {
+      await swap(() => {
+        nav(); lastSel = -1; v.innerHTML = calcHTML();
+        if (!introDone && !calm()) { const a = $('.app'); a.classList.add('intro'); setTimeout(() => a.classList.remove('intro'), 2400); }
+        introDone = true; renderCalcParts();
+      });
+      document.title = 'Genshin DPS Calculator'; return;
+    }
+    if (view === 'characters') { await swap(() => { nav(); v.innerHTML = charsHTML(); }); document.title = 'Characters · Genshin DPS Calculator'; return; }
+    if (view === 'weapons') { await swap(() => { nav(); v.innerHTML = weaponsHTML(); }); document.title = 'Weapons · Genshin DPS Calculator'; return; }
+    if (view === 'artifacts') { await swap(() => { nav(); v.innerHTML = setsHTML(); }); document.title = 'Artifact sets · Genshin DPS Calculator'; return; }
+    if (view === 'character') {
+      nav();
+      if (!CH[arg]) v.innerHTML = loadingHTML('Opening character');
+      const html = await charPage(arg);
+      if (view === 'character') { await swap(() => { v.innerHTML = html; }); const c = CH[arg]; document.title = `${c ? c.name : 'Character'} · Genshin DPS Calculator`; }
+    }
+    if (view === 'weapon') {
+      nav();
+      const want = arg;
+      if (!WP[arg]) v.innerHTML = loadingHTML('Opening weapon');
+      const html = await weaponPage(arg);
+      if (view === 'weapon' && arg === want) { await swap(() => { v.innerHTML = html; }); const w = WP[arg]; document.title = `${w ? w.name : 'Weapon'} · Genshin DPS Calculator`; }
+    }
+  }
+  function loadingHTML(t) {
+    return `<section class="loading"><div class="lineup ghostline" aria-hidden="true">${'<span class="pcard skel"></span>'.repeat(4)}</div><p class="note" id="loadmsg" role="status">${esc(t || 'Loading characters, weapons and artifacts from Project Amber')}…</p></section>`;
+  }
+  async function onRoute() {
+    const h = decodeURIComponent(location.hash.slice(1));
+    if (h.startsWith('build=')) { await importCode(h.slice(6)); history.replaceState(null, '', location.pathname + location.search + '#calc'); view = 'calc'; await render(); return; }
+    const [v, a] = h.split('/');
+    view = (v === 'character' || v === 'weapon') && a ? v : NAV.includes(v) ? v : 'home';
+    arg = a || '';
+    Object.assign(filt, { q: '', el: '', wt: '', r: 0 });
+    await render();
+    if (h) window.scrollTo(0, 0);
+  }
+
+  // ---------- share ----------
+  const b64 = bytes => { let s = ''; bytes.forEach(b => { s += String.fromCharCode(b); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const unb64 = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); const bin = atob(s); return Uint8Array.from(bin, c => c.charCodeAt(0)); };
+  async function encode(obj) {
+    const raw = new TextEncoder().encode(JSON.stringify(obj));
+    if (window.CompressionStream) {
+      try { const buf = await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer(); return 'z' + b64(new Uint8Array(buf)); } catch (e) { /* fall through */ }
+    }
+    return 'j' + b64(raw);
+  }
+  async function decode(code) {
+    const k = code[0], bytes = unb64(code.slice(1));
+    if (k === 'z') { const buf = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(); return JSON.parse(new TextDecoder().decode(buf)); }
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  async function importCode(code) {
+    try { const s = norm(await decode(code)); if (!s) throw new Error('bad'); S = s; fromLink = true; await ensureAll(); commit(); say('Loaded the shared build. Undo goes back to yours.'); }
+    catch (e) { say("That share link doesn't hold a build."); }
+  }
+  async function copyText(t, okMsg) {
+    const ta = $('#imp');
+    try { await navigator.clipboard.writeText(t); say(okMsg); }
+    catch (e) { if (ta) { ta.value = t; ta.focus(); ta.select(); } say('Press Ctrl+C (or Cmd+C) to copy the selected text.'); }
+  }
+
+  // ---------- rotation helpers and rough estimate ----------
+  // Element a talent hit deals, with the character's elemental infusion switch applied.
+  const effEl = (m, e) => m && m.inf && e.el === 'Physical' && ['na', 'ca', 'plunge'].includes(e.cat) && charOf(m) ? charOf(m).el : e.el;
+  function entryHit(m, f, n) {
+    const c = charOf(m), sc = D.entryScale(f.t, f.e, effLv(m, c, f.t.slot));
+    const h = Object.assign(HIT(f.e.lunar ? 'lsd' : 'talent', m.id), { src: f.e.id, el: effEl(m, f.e), cat: f.e.cat, atk: sc.atk, hp: sc.hp, def: sc.def, em: sc.em, n: n == null ? 1 : n });
+    if (f.e.lunar) { h.type = f.e.lunar; h.el = C.LSD[f.e.lunar].el; }
+    return h;
+  }
+  const COMBO = { WEAPON_SWORD_ONE_HAND: 2.4, WEAPON_CLAYMORE: 3.2, WEAPON_POLE: 2.7, WEAPON_BOW: 2.6, WEAPON_CATALYST: 2.1 };
+  const REP = /Continuous|DoT|Tick|Pulse|Wave|Rain|Pyronado|Coordinated|Arrow|Thunder|Lightning|Barrage|Summon|Turret|Attack DMG|Field|Ripple|Bolt|Orb|Missile|Spirit|Bubble|Cyclone|Storm|Totem|Shot|Strike|Blade/i;
+  const ALT = /Low HP|Hold|Charge Level|Charged|Fully|Enhanced|Plunge|Mid-air|Lv\. [23]|Level [23]|C\d\b/i;
+  const ONCE = /Press|Tap|Initial|Explosion|Final|^Skill DMG|Burst DMG|Slash|Hit DMG|Cast|Thrust|Lunge|Shockwave|Swing/i;
+  // Builds a rough rotation: one burst each, skills on cooldown, about one hit per second
+  // for lasting effects, and normal-attack combos for the on-field character in the time left.
+  function estimateHits() {
+    const T = Math.max(5, num(S.time, 20)), ms = filled(); if (!ms.length) return [];
+    const field = ms.find(m => m.id === S.field) || ms[0];
+    const hits = []; let castTime = 0;
+    ms.forEach(m => {
+      const c = charOf(m);
+      ['sk', 'bu'].forEach(slot => {
+        const t = c.talents.find(x => x.slot === slot); if (!t || !t.entries.length) return;
+        const lv = effLv(m, c, slot);
+        const cd = D.talentNum(t, /^(Press |Tap )?CD$/i, lv) || D.talentNum(t, /CD/i, lv) || (slot === 'bu' ? 15 : 10);
+        const dur = D.talentNum(t, /^Duration$/i, lv) || D.talentNum(t, /Duration/i, lv);
+        const casts = slot === 'bu' ? 1 : Math.max(1, Math.floor(T / Math.max(cd, 1)));
+        castTime += slot === 'bu' ? 1.5 : casts * 0.5;
+        let base = t.entries.filter(e => !ALT.test(e.label));
+        const press = base.filter(e => /Press|Tap/i.test(e.label));
+        if (press.length) base = press.concat(base.filter(e => !press.includes(e) && REP.test(e.label) && !/Explosion/i.test(e.label)));
+        (base.length ? base : t.entries.slice(0, 1)).forEach(e => {
+          const rep = dur > 0 && !ONCE.test(e.label) && (REP.test(e.label) || slot === 'sk');
+          hits.push(entryHit(m, { t, e }, rep ? Math.max(1, Math.round(Math.min(T, dur * casts))) : casts));
+        });
+      });
+    });
+    const c = charOf(field), na = c.talents.find(x => x.slot === 'na');
+    if (na) {
+      const combos = Math.max(0, Math.floor((T - castTime) / (COMBO[c.weapon] || 2.5)));
+      if (combos > 0) na.entries.filter(e => e.cat === 'na' && /\d-Hit/.test(e.label)).forEach(e => hits.push(entryHit(field, { t: na, e }, combos)));
+    }
+    // Anemo characters swirl a teammate's element with their skill and burst.
+    const swirlEl = defEl(), canSwirl = ms.some(m => ['Pyro', 'Hydro', 'Electro', 'Cryo'].includes(charOf(m).el));
+    if (canSwirl) ms.filter(m => charOf(m).el === 'Anemo').forEach(m => {
+      const c = charOf(m), sk = c.talents.find(x => x.slot === 'sk');
+      const cd = D.talentNum(sk, /^(Press |Tap )?CD$/i, effLv(m, c, 'sk')) || D.talentNum(sk, /CD/i, effLv(m, c, 'sk')) || 10;
+      const vv = activeSets(m).some(s => /Viridescent Venerer/i.test(s.name)) && (m.a.mode === '4' || m.a.s1 === m.a.s2);
+      hits.push(Object.assign(HIT('trans', m.id), { type: 'Swirl', sel: swirlEl, name: `${swirlEl} Swirl`, n: Math.max(1, Math.floor(T / Math.max(cd, 1))) + 2, rxb: vv ? 60 : 0 }));
+    });
+    return hits;
+  }
+  // Key of a row in the estimated rotation, so your count and reaction changes survive rebuilds.
+  const hkey = h => `${h.c}|${h.src || h.kind + h.type}`;
+  const hid = k => 'a' + [...k].reduce((a, ch) => (Math.imul(a, 31) + ch.charCodeAt(0)) >>> 0, 7).toString(36);
+  function autoHits() {
+    return estimateHits().map(h => {
+      const k = hkey(h), o = S.ov[k] || {};
+      h.id = hid(k);
+      if (o.n != null) h.n = o.n;
+      if (o.rx && h.kind === 'talent' && C.rxOpts(h.el).some(x => x[0] === o.rx)) h.rx = o.rx;
+      return h;
+    });
+  }
+  let rotSig = '';
+  // Rebuilds the estimated rotation. Returns true when its rows changed, so the list needs drawing again.
+  function syncAuto() {
+    if (S.rot !== 'auto') return false;
+    const hits = autoHits();
+    const sig = hits.map(h => `${h.id}:${h.n}:${h.rx}:${h.el}:${h.sel}`).join(',');
+    S.hits = hits;
+    if (sig === rotSig) return false;
+    rotSig = sig; return true;
+  }
+
+  // ---------- stat advice ----------
+  const ROLLS = [['cr', 'CRIT Rate', 3.3, '%'], ['cd', 'CRIT DMG', 6.6, '%'], ['atkP', 'ATK', 4.96, '%'], ['hpP', 'HP', 4.96, '%'], ['defP', 'DEF', 6.2, '%'], ['em', 'Elemental Mastery', 19.82, ''], ['atk', 'Flat ATK', 16.54, ''], ['hp', 'Flat HP', 253.94, ''], ['def', 'Flat DEF', 19.68, '']];
+  function rollAdvice(i, base) {
+    if (!(base > 0)) return [];
+    return ROLLS.map(([k, n, v, u]) => {
+      const t = trial(s => {
+        const a = s.team[i].a;
+        if (a.q !== 'custom') { a.sub = presetSubs(a.q, scaleOf(charOf(s.team[i]))); a.q = 'custom'; }
+        a.sub[k] = num(a.sub[k]) + v;
+      }).tot;
+      return { k, n, v, u, g: t / base - 1 };
+    }).sort((a, b) => b.g - a.g);
+  }
+  function bestMains(i) {
+    const m = S.team[i], base = computeAll().tot; let best = null;
+    D.MAIN.sands.forEach(s => D.MAIN.goblet.forEach(g => D.MAIN.circlet.forEach(c => {
+      const t = trial(x => { const a = x.team[i].a; a.sands = s; a.goblet = g; a.circlet = c; delete a.mv.sands; delete a.mv.goblet; delete a.mv.circlet; }).tot;
+      if (!best || t > best.t) best = { s, g, c, t };
+    })));
+    return best && { ...best, gain: base > 0 ? best.t / base - 1 : 0, same: best.s === m.a.sands && best.g === m.a.goblet && best.c === m.a.circlet };
+  }
+
+  // ---------- saved teams and comparison ----------
+  const TEAMS_KEY = 'gdps:teams:v1', PIN_KEY = 'gdps:pin:v1';
+  const loadTeams = () => { try { const t = JSON.parse(localStorage.getItem(TEAMS_KEY) || '[]'); return Array.isArray(t) ? t : []; } catch (e) { return []; } };
+  const storeTeams = t => { try { localStorage.setItem(TEAMS_KEY, JSON.stringify(t)); return true; } catch (e) { return false; } };
+  let pin = null;
+  try { pin = JSON.parse(localStorage.getItem(PIN_KEY) || 'null'); } catch (e) { pin = null; }
+  function teamsHTML() {
+    const t = loadTeams();
+    if (!t.length) return `<p class="note">No saved teams yet.</p>`;
+    return t.map((x, i) => `<div class="steam"><span class="ics">${(x.s && Array.isArray(x.s.team) ? x.s.team : []).map(m => { const c = L && L.chars.find(y => y.id === m.aid); return c ? `<span class="pic sm r${c.rank}">${img(c.icon, c.name)}</span>` : ''; }).join('')}</span>
+      <span class="tn"><b>${esc(x.name)}</b><small>${esc(new Date(x.t).toLocaleDateString())}</small></span>
+      <span class="acts"><button type="button" data-lt="${i}">Open</button><button type="button" data-dt="${i}" aria-label="Delete ${esc(x.name)}">Delete</button></span></div>`).join('');
+  }
+
+  // ---------- GOOD import (Genshin Optimizer, Inventory Kamera and other scanners) ----------
+  let GOOD = null;
+  function lvFrom(level, asc) {
+    const l = clamp(Math.round(num(level, 90)), 1, 100);
+    if (l > 90) return String(l);
+    let p = Number.isFinite(+asc) ? clamp(Math.round(+asc), 0, 6) : D.CAPS.findIndex(c => l <= c);
+    if (p < 0) p = 6;
+    return `${l}/${D.CAPS[p]}`;
+  }
+  function parseGOOD(d) {
+    if (!d || d.format !== 'GOOD' || !Array.isArray(d.characters)) return null;
+    const byKey = {};
+    L.chars.forEach(c => { if (!String(c.id).includes('-')) byKey[D.goodKey(c.name)] = c; });
+    const chars = d.characters.map(gc => {
+      let c = byKey[gc.key];
+      const tm = String(gc.key || '').match(/^Traveler(Anemo|Geo|Electro|Dendro|Hydro|Pyro|Cryo)$/);
+      if (!c && tm) c = L.chars.find(x => x.id === '10000007-' + tm[1].toLowerCase());
+      return c ? { gc, c } : null;
+    }).filter(Boolean);
+    return { chars, weapons: Array.isArray(d.weapons) ? d.weapons : [], artifacts: Array.isArray(d.artifacts) ? d.artifacts : [], skipped: d.characters.length - chars.length };
+  }
+  function goodMember(i, x) {
+    const { gc, c } = x, m = MEMBER(i);
+    m.aid = c.id; m.lv = lvFrom(gc.level, gc.ascension); m.con = clamp(Math.round(num(gc.constellation)), 0, 6);
+    const tl = gc.talent || {};
+    m.t = { na: clamp(Math.round(num(tl.auto, 1)), 1, 10), sk: clamp(Math.round(num(tl.skill, 1)), 1, 10), bu: clamp(Math.round(num(tl.burst, 1)), 1, 10) };
+    const w = GOOD.weapons.find(y => y.location === gc.key);
+    if (w) { const wl = L.weapons.find(y => D.goodKey(y.name) === w.key); if (wl) { m.w.id = wl.id; m.w.lv = lvFrom(w.level, w.ascension); m.w.r = clamp(Math.round(num(w.refinement, 1)), 1, 5); } }
+    else m.w.id = '';
+    const arts = GOOD.artifacts.filter(a => a.location === gc.key);
+    const n = {}; arts.forEach(a => { n[a.setKey] = (n[a.setKey] || 0) + 1; });
+    const sets = Object.entries(n).filter(([, k]) => k >= 2).sort((a, b) => b[1] - a[1]).map(([k, cnt]) => ({ s: L.sets.find(s => D.goodKey(s.name) === k), cnt })).filter(y => y.s);
+    m.a.s1 = ''; m.a.s2 = '';
+    if (sets[0]) { m.a.s1 = sets[0].s.id; m.a.mode = sets[0].cnt >= 4 ? '4' : '22'; if (m.a.mode === '22' && sets[1]) m.a.s2 = sets[1].s.id; }
+    m.a.sub = Object.fromEntries(SUB_KEYS.map(([k]) => [k, 0])); m.a.mv = {};
+    arts.forEach(a => {
+      const key = D.GOOD_STAT[a.mainStatKey], v = D.mainValue(key, num(a.rarity, 5), num(a.level, 20));
+      if (a.slotKey === 'flower' || a.slotKey === 'plume') m.a.mv[a.slotKey] = v;
+      else if (['sands', 'goblet', 'circlet'].includes(a.slotKey) && key) { m.a[a.slotKey] = a.slotKey === 'goblet' && key === c.el ? 'ele' : key; m.a.mv[a.slotKey] = v; }
+      (a.substats || []).forEach(s => { const k = D.GOOD_STAT[s.key]; if (k && k in m.a.sub) m.a.sub[k] += num(s.value); });
+    });
+    PIECES.forEach(p => { if (!arts.some(a => a.slotKey === p)) m.a.mv[p] = 0; });
+    SUB_KEYS.forEach(([k]) => { m.a.sub[k] = Math.round(m.a.sub[k] * 10) / 10; });
+    return m;
+  }
+  function openGood() {
+    const dlg = $('#pick'); pick = { kind: 'good', i: S.sel };
+    dlg.innerHTML = `<div class="pk"><div class="pkh"><h2>Pick characters from your file</h2><button type="button" data-close>Done</button></div>
+      <p class="note" id="goodhint"></p><div class="cgrid" id="pgrid"></div></div>`;
+    renderGood();
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+  }
+  function renderGood() {
+    const g = $('#pgrid'); if (!g || !GOOD) return;
+    $('#goodhint').textContent = `Tap a character to put them in slot ${S.sel + 1}. The next tap fills the next slot.${GOOD.skipped ? ` ${GOOD.skipped} ${GOOD.skipped === 1 ? 'entry' : 'entries'} in the file didn't match a character here.` : ''}`;
+    const inTeam = new Set(S.team.map(m => m.aid));
+    g.innerHTML = GOOD.chars.map((x, k) => `<button type="button" class="ci r${x.c.rank}" data-gpick="${k}" style="--el:${ELV(x.c.el)}"${inTeam.has(x.c.id) ? ' disabled' : ''}><span class="pic r${x.c.rank}">${img(x.c.icon, '')}<span class="dot"></span></span><span class="nm">${esc(x.c.name)}</span><small>Lv. ${esc(x.gc.level)} · C${esc(x.gc.constellation || 0)}${inTeam.has(x.c.id) ? ' · in team' : ''}</small></button>`).join('') || '<p class="note">No characters found in this file.</p>';
+  }
+
+  // ---------- sample ----------
+  async function makeSample() {
+    const s = BLANK();
+    const plan = [
+      { aid: '10000023', w: 'The Catch', s1: 'Emblem of Severed Fate', sands: 'er', goblet: 'ele', circlet: 'cr', b: { atk: 1000 } },
+      { aid: '10000032', w: 'Mistsplitter Reforged', s1: 'Noblesse Oblige', sands: 'er', goblet: 'hpP', circlet: 'cr' },
+      { aid: '10000025', w: 'Sacrificial Sword', s1: 'Emblem of Severed Fate', sands: 'atkP', goblet: 'ele', circlet: 'cr' },
+      { aid: '10000043', w: 'Thrilling Tales of Dragon Slayers', s1: 'Viridescent Venerer', sands: 'em', goblet: 'em', circlet: 'em' }
+    ];
+    plan.forEach((p, i) => {
+      const m = s.team[i]; m.aid = p.aid;
+      const w = L.weapons.find(x => x.name.replace(/["“”]/g, '') === p.w); if (w) m.w.id = w.id;
+      const st = L.sets.find(x => x.name === p.s1); if (st) m.a.s1 = st.id;
+      Object.assign(m.a, { sands: p.sands, goblet: p.goblet, circlet: p.circlet });
+      if (p.b) Object.assign(m.b, p.b);
+    });
+    s.enemy.shred.Pyro = 40;
+    S = s; await ensureAll();
+    // The sample uses the estimated rotation, with two typical tweaks on top.
+    const key = (mi, slot, re) => {
+      const m = S.team[mi], c = charOf(m); if (!c) return null;
+      const t = c.talents.find(x => x.slot === slot); if (!t) return null;
+      const e = t.entries.find(x => re.test(x.label)); return e ? `${m.id}|${e.id}` : null;
+    };
+    S.rot = 'auto'; S.ov = {}; S.hits = []; S.field = 'm2'; rotSig = '';
+    const py = key(0, 'bu', /Pyronado/i); if (py) S.ov[py] = { rx: 'vaporize' };
+    const rain = key(2, 'bu', /Sword Rain/i); if (rain) S.ov[rain] = { n: 30 };
+    syncAuto();
+  }
+
+  // ---------- events ----------
+  function tgt(o) {
+    const [t, a, b] = o.split('_');
+    const m = S.team.find(x => x.id === a);
+    if (t === 'm') return m;
+    if (t === 'mt') return m && m.t;
+    if (t === 'mw') return m && m.w;
+    if (t === 'ma') return m && m.a;
+    if (t === 'ms') return m && m.a.sub;
+    if (t === 'mb') return m && m.b;
+    if (t === 'mf') return m && (m.fx || (m.fx = {}));
+    if (t === 'h') return S.hits.find(h => h.id === a);
+    if (t === 'e') return S.enemy;
+    if (t === 'r') return S.enemy.res;
+    if (t === 's') return S.enemy.shred;
+    if (t === 't') return S;
+    if (t === 'R') return S.reso;
+    if (t === 'q') { if (!QB.some(d => d.id === a)) return null; return S.qb[a] || (S.qb[a] = { on: false, to: '', el: '', r: 1 }); }
+    if (t === 'k') { const h = S.hits.find(x => x.id === a); if (!h) return null; return h.co[b] || (h.co[b] = { on: false, b: 0 }); }
+    return null;
+  }
+  const NUMSEL = new Set(['con', 'r', 'Dendro', 'na', 'sk', 'bu']);
+  // Adding or reordering rows needs a rotation of your own; the estimate keeps only count and reaction changes.
+  function ensureCustom() {
+    if (S.rot !== 'auto') return;
+    S.rot = 'custom'; renderEst();
+    say('Switched to your own rotation, starting from the estimate.');
+  }
+  function apply(el) {
+    const ob = tgt(el.dataset.o), k = el.dataset.k; if (!ob) return false;
+    let v = el.type === 'checkbox' ? el.checked : el.type === 'number' ? num(el.value) : el.value;
+    if (el.tagName === 'SELECT' && NUMSEL.has(k)) v = num(v);
+    if (ob[k] === v) return false;
+    ob[k] = v; return true;
+  }
+  function fixHit(h) {
+    const map = h.kind === 'trans' ? C.TRANS : h.kind === 'lsd' ? C.LSD : h.kind === 'lsi' ? C.LSI : null;
+    if (map && !(h.type in map)) h.type = Object.keys(map)[0];
+    if (h.kind === 'lsd' && h.el === 'Physical') h.el = C.LSD[h.type].el;
+    if (h.kind === 'talent' && !C.rxOpts(h.el).some(x => x[0] === h.rx)) h.rx = 'none';
+    if (h.kind === 'trans') { if (!['Pyro', 'Hydro', 'Electro', 'Cryo'].includes(h.sel)) h.sel = 'Hydro'; if (!C.chainOpts(h).some(x => x[0] === h.chain)) h.chain = 'none'; }
+    if (h.kind === 'lsi' && !Object.values(h.co).some(k => k.on)) defaultCo(h);
+    if (h.kind === 'lsi' || h.kind === 'trans') h.src = '';
+  }
+  function defaultCo(h) { const els = C.LSI[h.type].els; h.co = {}; S.team.forEach(m => { const c = charOf(m); if (c) h.co[m.id] = { on: els.includes(c.el), b: 0 }; }); }
+
+  document.addEventListener('input', e => {
+    const el = e.target;
+    if (el.id === 'fq') { filt.q = el.value; if (pick) renderPick(); else refreshGrid(); return; }
+    if (!S) return;
+    if (el.id === 'field') { S.field = el.value; update(); save(); commit(); return; }
+    if (el.id === 'sheetrx') { sheetRx[S.team[S.sel].id] = el.value; update(); return; }
+    if (el.id === 'resall') {
+      if (el.value.trim() === '') return;
+      const v = num(el.value); ELS.forEach(x => { S.enemy.res[x] = v; const f = document.getElementById('r_-' + x); if (f) f.value = v; });
+      update(); save(); return;
+    }
+    if (!el.dataset || !el.dataset.o) return;
+    const prevQ = el.dataset.k === 'q' && el.dataset.o.startsWith('ma_') ? (tgt(el.dataset.o) || {}).q : null;
+    if (!apply(el)) return;
+    const [t, id] = el.dataset.o.split('_');
+    if (prevQ && el.value === 'custom') {
+      const m = S.team.find(x => x.id === id), c = charOf(m);
+      if (m && c && prevQ !== 'custom') m.a.sub = presetSubs(prevQ, scaleOf(c));
+    }
+    // In the estimated rotation, remember count and reaction changes so they survive rebuilds.
+    if (t === 'h' && S.rot === 'auto' && (el.dataset.k === 'n' || el.dataset.k === 'rx')) {
+      const h = S.hits.find(x => x.id === id);
+      if (h) { const k = hkey(h); S.ov[k] = Object.assign({}, S.ov[k], { [el.dataset.k]: h[el.dataset.k] }); syncAuto(); }
+      if (el.dataset.k === 'rx') { renderHits(); renderEst(); const back = document.getElementById(el.id); if (back) back.focus({ preventScroll: true }); }
+      else { const row = el.closest('.rrow'); if (row) row.classList.toggle('zero', num(el.value) === 0); }
+      update(); save(); if (el.dataset.k === 'rx') commit();
+      return;
+    }
+    if (t === 'ma' && ['sands', 'goblet', 'circlet'].includes(el.dataset.k)) { const m = S.team.find(x => x.id === id); if (m && m.a.mv) delete m.a.mv[el.dataset.k]; }
+    if (t === 'm' && el.dataset.k === 'inf') {
+      const m = S.team.find(x => x.id === id), c = charOf(m);
+      if (c) S.hits.forEach(h => { if (h.c !== m.id || !h.src) return; const f = findEntry(c, h.src); if (f && f.e.el === 'Physical' && ['na', 'ca', 'plunge'].includes(f.e.cat)) { h.el = effEl(m, f.e); fixHit(h); } });
+      renderHits(); update(); save(); commit(); return;
+    }
+    if (t === 'q') { renderQB(); const back = document.getElementById(el.id); if (back) back.focus({ preventScroll: true }); update(); save(); commit(); return; }
+    if ('r' in el.dataset) {
+      if (t === 'h') {
+        const h = S.hits.find(x => x.id === id);
+        if (el.dataset.k === 'type' && h.kind === 'lsd') h.el = C.LSD[h.type].el;
+        if (el.dataset.k === 'kind') { if (h.kind === 'lsd') h.el = C.LSD[h.type] ? C.LSD[h.type].el : 'Electro'; if (h.kind === 'lsi') defaultCo(h); if ((h.kind === 'talent' || h.kind === 'lsd') && !h.src && !(h.atk || h.hp || h.def || h.em)) h.atk = 100; }
+        if (el.dataset.k === 'type' && h.kind === 'lsi') defaultCo(h);
+        fixHit(h); renderHits();
+      } else if (t === 'm' || t === 'mw' || t === 'ma') { renderBuild(); renderSlots(); renderAdders(); renderHits(); }
+      else if (t === 'R') enemyHTML();
+      const back = document.getElementById(el.id); if (back) back.focus({ preventScroll: true });
+    }
+    update(); save();
+    if ('r' in el.dataset || el.type === 'checkbox') commit();
+  });
+  function useGood(d) {
+    const g = parseGOOD(d);
+    if (!g) { say("That file isn't in GOOD format."); return; }
+    if (!g.chars.length) { say('No characters in that file matched characters here.'); return; }
+    GOOD = g; openGood();
+    say(`Found ${g.chars.length} characters. Tap the ones you want in your team.`);
+  }
+  document.addEventListener('change', async e => {
+    const el = e.target;
+    if (el.id === 'goodfile' && el.files && el.files[0]) {
+      try { useGood(JSON.parse(await el.files[0].text())); } catch (er) { say("Couldn't read that file. Choose the .json file your optimizer or scanner exported."); }
+      el.value = ''; return;
+    }
+    if (!el.dataset || !el.dataset.o || !S) return;
+    if (apply(el)) update();
+    const t = el.dataset.o.split('_')[0];
+    if (t === 'mt') { renderAdders(); renderHits(); update(); }
+    commit();
+  });
+  document.addEventListener('toggle', e => {
+    const d = e.target; if (!d.matches) return;
+    if (d.matches('details.wi') && d.open) fillWeapon(d.dataset.wid);
+    if (d.matches('details.more') && d.id) { if (d.open) openMore.add(d.id); else openMore.delete(d.id); if (d.open) update(); }
+  }, true);
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.yt) { openVideo(b.dataset.yt, b.dataset.ytt); return; }
+    if (b.classList.contains('vclose')) { closeVideo(); return; }
+    if (b.id === 'mretry') { checkVersion(); return; }
+    if (b.id === 'upreload') { location.reload(); return; }
+    if (b.id === 'updismiss') { b.closest('.upbar')?.remove(); return; }
+    if ('close' in b.dataset) { closePicker(); return; }
+    // the constellation buttons and talent steppers set their hidden select, which saves through the change handler
+    if (b.dataset.setsel || b.dataset.step) {
+      const s = document.getElementById(b.dataset.setsel || b.dataset.step); if (!s) return;
+      const v = b.dataset.setsel ? b.dataset.v : String(clamp(+s.value + +b.dataset.d, 1, 10));
+      if (v !== s.value) { s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); }
+      return;
+    }
+    if (b.dataset.pick) { await choose(b.dataset.pick); return; }
+    if (b.dataset.fel !== undefined) { filt.el = filt.el === b.dataset.fel ? '' : b.dataset.fel; pick ? renderPick() : refreshGrid(); return; }
+    if (b.dataset.fwt !== undefined) { filt.wt = filt.wt === b.dataset.fwt ? '' : b.dataset.fwt; pick ? renderPick() : refreshGrid(); return; }
+    if (b.dataset.fr !== undefined) { filt.r = filt.r === +b.dataset.fr ? 0 : +b.dataset.fr; pick ? renderPick() : refreshGrid(); return; }
+    if (b.dataset.show !== undefined) { showSlide(+b.dataset.show); startShow(); showSlide(+b.dataset.show); return; }
+    if ('undo' in b.dataset) { go(hi - 1); return; }
+    if ('redo' in b.dataset) { go(hi + 1); return; }
+    if (!S) return;
+    if (b.dataset.ctab) { showTab(b.dataset.ctab); return; }
+    if (b.dataset.rot) { S.rot = b.dataset.rot; rotSig = ''; renderEst(); update(); renderHits(); update(); commit(); return; }
+    if (b.id === 'addhit') { openAddHit(); return; }
+    if (b.id === 'resetov') { S.ov = {}; rotSig = ''; renderEst(); update(); commit(); say('Back to the plain estimate.'); return; }
+    if (b.dataset.a === 'tocustom') { ensureCustom(); renderHits(); update(); commit(); return; }
+    if (b.dataset.a === 'edit') {
+      const id = b.dataset.id, d = document.getElementById('rd-' + id); if (!d) return;
+      const open = d.hidden; d.hidden = !open; b.setAttribute('aria-expanded', open); b.textContent = open ? 'Close' : 'Details';
+      if (open) openRows.add(id); else openRows.delete(id);
+      return;
+    }
+    if ((b.dataset.addsrc || b.dataset.add) && pick && pick.kind === 'addhit') { ensureCustom(); closePicker(); showTab('rot'); }
+    if (b.dataset.slot !== undefined) {
+      const i = +b.dataset.slot; S.sel = i; save();
+      if (b.classList.contains('pcard')) showTab('build');
+      if (!S.team[i].aid) { openPicker('char', i); return; }
+      document.querySelectorAll('.pcard').forEach(p => { const on = +p.dataset.slot === i; p.classList.toggle('on', on); p.setAttribute('aria-pressed', on); });
+      document.querySelectorAll('.tab').forEach(p => p.setAttribute('aria-selected', +p.dataset.slot === i));
+      renderBuild(); update();
+      if (b.classList.contains('pcard') && matchMedia('(max-width: 1099px)').matches) { const ct = $('.ctabs'); if (ct) ct.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' }); }
+      const t = document.querySelector(`.tab[data-slot="${i}"]`); if (t && b.classList.contains('tab')) t.focus({ preventScroll: true });
+      return;
+    }
+    if (b.dataset.addsrc) {
+      const m = S.team.find(x => x.id === b.dataset.m), c = charOf(m), f = c && findEntry(c, b.dataset.addsrc); if (!f) return;
+      const h = entryHit(m, f, 1);
+      if (b.dataset.rx && h.kind === 'talent' && C.rxOpts(h.el).some(o => o[0] === b.dataset.rx)) h.rx = b.dataset.rx;
+      justAdded.add(h.id); S.hits.push(h); renderHits(); update(); commit(); say(`Added ${f.e.label}${h.rx !== 'none' ? ' (' + h.rx + ')' : ''} to the rotation.`);
+      return;
+    }
+    if (b.dataset.gpick !== undefined && GOOD) {
+      const x = GOOD.chars[+b.dataset.gpick]; if (!x) return;
+      const i = S.sel, old = S.team[i];
+      S.hits = S.hits.filter(h => !(h.c === old.id && h.src));
+      S.team[i] = goodMember(i, x); summoned.add(i);
+      await ensure(S.team[i]);
+      const next = S.team.findIndex((m, k) => k > i && !m.aid);
+      S.sel = next >= 0 ? next : (i + 1) % 4;
+      renderGood(); renderCalcParts(); commit();
+      say(`${x.c.name} imported into slot ${i + 1}.`);
+      return;
+    }
+    if (b.dataset.lt !== undefined) {
+      const t = loadTeams()[+b.dataset.lt]; const s = t && norm(t.s); if (!s) { say("That saved team couldn't be opened."); return; }
+      S = s; await ensureAll(); renderCalcParts(); commit(); say(`Opened ${t.name}. Undo goes back.`); return;
+    }
+    if (b.dataset.dt !== undefined) {
+      const all = loadTeams(), t = all.splice(+b.dataset.dt, 1)[0];
+      storeTeams(all); $('#teams').innerHTML = teamsHTML(); say(t ? `Deleted ${t.name}.` : ''); return;
+    }
+    if (b.dataset.add) {
+      const first = S.team.find(m => charOf(m));
+      const h = HIT(b.dataset.add, first ? first.id : '');
+      if (h.kind === 'trans') { const an = S.team.find(m => charOf(m) && charOf(m).el === 'Anemo'); if (an) h.c = an.id; }
+      fixHit(h); if (h.kind === 'lsd') h.el = C.LSD[h.type].el;
+      if (h.kind === 'talent' && first) { h.el = charOf(first).el; h.cat = 'skill'; }
+      justAdded.add(h.id); S.hits.push(h); renderHits(); update(); commit();
+      const n = document.getElementById(`h_${h.id}-name`); if (n) n.focus();
+      return;
+    }
+    const a = b.dataset.a, id = b.dataset.id;
+    if (a === 'pickc') { openPicker('char', +b.dataset.i); return; }
+    if (a === 'pickw') { openPicker('weapon', S.sel); return; }
+    if (a === 'clearc') { const i = +b.dataset.i, m = S.team[i]; S.hits = S.hits.filter(h => h.c !== m.id); S.hits.forEach(h => { delete h.co[m.id]; }); S.team[i] = MEMBER(i); renderCalcParts(); commit(); say('Slot emptied. Undo brings it back.'); return; }
+    if (a === 'equipw') {
+      const i = +b.dataset.i, m = S.team[i]; if (!m || !charOf(m)) return;
+      m.w.id = id; m.w.r = 1; m.fx = Object.fromEntries(Object.entries(m.fx || {}).filter(([k]) => !k.startsWith('w-')));
+      await ensure(m); const w = WP[id]; if (w) m.w.lv = w.maxCap < 90 ? `${w.maxCap}/${w.maxCap}` : '90/90';
+      S.sel = i; commit(); save(); location.hash = '#calc'; say(`${w ? w.name : 'Weapon'} equipped on ${charOf(m).name}.`); return;
+    }
+    if (a === 'addteam') {
+      let i = S.team.findIndex(m => m.aid === id);
+      if (i < 0) { i = S.team.findIndex(m => !m.aid); if (i < 0) i = S.sel; await setChar(i, id); commit(); }
+      S.sel = i; save(); location.hash = '#calc'; return;
+    }
+    if (a === 'resetmv') { const m = S.team[S.sel]; m.a.mv = {}; renderBuild(); update(); commit(); say('Main stats now use 5★ +20 values.'); return; }
+    if (a === 'applymain') { const m = S.team[S.sel]; Object.assign(m.a, { sands: b.dataset.s, goblet: b.dataset.g, circlet: b.dataset.c }); ['sands', 'goblet', 'circlet'].forEach(p => { if (m.a.mv) delete m.a.mv[p]; }); renderBuild(); update(); commit(); say('Main stats updated.'); return; }
+    if (a === 'detach') { const h = S.hits.find(x => x.id === id), s = h && hitScale(h); if (!h) return; Object.assign(h, s.sc, { src: '', name: h.name || (s.f ? s.f.e.label : '') }); renderHits(); update(); commit(); return; }
+    if (['del', 'dup', 'up', 'down'].includes(a)) {
+      const i = S.hits.findIndex(h => h.id === id); if (i < 0) return;
+      if (a === 'del') S.hits.splice(i, 1);
+      if (a === 'dup') { const c = JSON.parse(JSON.stringify(S.hits[i])); c.id = uid(); justAdded.add(c.id); S.hits.splice(i + 1, 0, c); }
+      if (a === 'up' && i > 0) [S.hits[i - 1], S.hits[i]] = [S.hits[i], S.hits[i - 1]];
+      if (a === 'down' && i < S.hits.length - 1) [S.hits[i + 1], S.hits[i]] = [S.hits[i], S.hits[i + 1]];
+      renderHits(); update(); commit();
+      const next = a === 'del' ? (S.hits[i] || S.hits[i - 1]) : a === 'dup' ? S.hits[i + 1] : S.hits.find(h => h.id === id);
+      if (next) { const f = document.querySelector(`[data-id="${next.id}"][data-a="${a === 'del' || a === 'dup' ? 'dup' : a}"]:not(:disabled)`); if (f) f.focus({ preventScroll: a !== 'dup' }); }
+      return;
+    }
+    if (b.id === 'est') {
+      const n = estimate(); S.hits.forEach(h => justAdded.add(h.id)); renderHits(); update(); commit();
+      say(n ? `Built a rough rotation with ${n} rows. The counts are guesses, so adjust them and add reactions. Undo goes back.` : 'Add characters first.');
+      const h = $('#hits'); if (h) h.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      return;
+    }
+    if (b.id === 'pin') { pin = { dps: lastDps, t: Date.now() }; try { localStorage.setItem(PIN_KEY, JSON.stringify(pin)); } catch (er) { /* fine */ } update(); say('Pinned. Changes now show how much better or worse they are.'); return; }
+    if (b.id === 'unpin') { pin = null; try { localStorage.removeItem(PIN_KEY); } catch (er) { /* fine */ } update(); return; }
+    if (b.id === 'savet') {
+      const nm = ($('#tname').value || '').trim() || S.team.filter(m => charOf(m)).map(m => charOf(m).name).join(', ') || 'My team';
+      const all = loadTeams(); const i = all.findIndex(x => x.name === nm);
+      const rec = { name: nm.slice(0, 40), t: Date.now(), s: JSON.parse(JSON.stringify(S)) };
+      if (i >= 0) all[i] = rec; else all.unshift(rec);
+      if (!storeTeams(all.slice(0, 50))) { say("Couldn't save: this browser's storage is full or blocked."); return; }
+      $('#teams').innerHTML = teamsHTML(); $('#tname').value = ''; say(i >= 0 ? `Updated ${rec.name}.` : `Saved ${rec.name}.`); return;
+    }
+    if (b.id === 'bestmain') {
+      const out = $('#bestout'); out.textContent = 'Checking all 210 main stat combinations…';
+      await new Promise(r => setTimeout(r, 30));
+      const best = bestMains(S.sel), c = charOf(S.team[S.sel]);
+      const nm = k => k === 'ele' ? `${c.el} DMG Bonus` : D.PNAME[k];
+      if (!best || !(best.t > 0)) { out.textContent = 'Add rotation hits first, so there is damage to compare.'; return; }
+      out.innerHTML = best.same ? `Your main stats are already the best for this rotation: ${esc(nm(best.s))} sands, ${esc(nm(best.g))} goblet, ${esc(nm(best.c))} circlet.`
+        : `Best: ${esc(nm(best.s))} sands, ${esc(nm(best.g))} goblet, ${esc(nm(best.c))} circlet, <b>+${(best.gain * 100).toFixed(1)}%</b> team DPS. This counts damage only, so keep an Energy Recharge sands if you need it to burst on time. <button type="button" class="link" data-a="applymain" data-s="${esc(best.s)}" data-g="${esc(best.g)}" data-c="${esc(best.c)}">Use these</button>`;
+      return;
+    }
+    if (b.id === 'res10') { ELS.forEach(x => { S.enemy.res[x] = 10; }); enemyHTML(); update(); commit(); return; }
+    if (b.id === 'shred0') { ELS.forEach(x => { S.enemy.shred[x] = 0; }); enemyHTML(); update(); commit(); return; }
+    if (b.id === 'share') { const code = await encode(S); await copyText(location.origin + location.pathname + '#build=' + code, 'Share link copied. Anyone who opens it sees this exact team.'); return; }
+    if (b.id === 'copy') { await copyText(JSON.stringify(S), 'Build text copied.'); return; }
+    if (b.id === 'load') {
+      const v = $('#imp').value.trim(); const mm = v.match(/#build=([\w-]+)/);
+      if (mm) { await importCode(mm[1]); await render(); return; }
+      let d; try { d = JSON.parse(v); } catch (er) { say("That isn't build text, a share link or a GOOD file."); return; }
+      if (d && d.format === 'GOOD') { useGood(d); return; }
+      const s = norm(d); if (!s) { say("That build text is missing its team."); return; }
+      S = s; await ensureAll(); commit(); await render(); say('Build loaded. Undo goes back.'); return;
+    }
+    if (b.id === 'sample') { await makeSample(); commit(); await render(); say('Sample team loaded. Undo goes back to your build.'); return; }
+    if (b.id === 'clear') { S = BLANK(); commit(); await render(); say('Started empty. Undo goes back.'); return; }
+  });
+  document.addEventListener('keydown', e => {
+    if (!(e.ctrlKey || e.metaKey) || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || view !== 'calc') return;
+    const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); go(hi - 1); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); go(hi + 1); }
+  });
+  $('#pick').addEventListener('click', e => { if (e.target === e.currentTarget) closePicker(); });
+  $('#pick').addEventListener('close', () => { pick = null; });
+  addEventListener('hashchange', onRoute);
+  addEventListener('claude:export', e => e.detail && e.detail.setRows && e.detail.setRows('#hits', window.__rows || []));
+
+  // ---------- loading screen ----------
+  // On a black screen, an ornate wheel of the seven elements appears. Each element in turn lights up and floods
+  // the screen with its own effect: a gust, crystals, lightning, leaves, a wave, flames and frost. Then the wheel
+  // spins, stops on a random element, and a 5★ character of that element is revealed before the site opens.
+  // Skip, a click or any key ends it at any point.
+  const WHEEL = ['Anemo', 'Geo', 'Electro', 'Dendro', 'Hydro', 'Pyro', 'Cryo'];
+  // The game's own element emblems on Project Amber are named after the in-game element ids.
+  const EMBLEM = { Anemo: 'Wind', Geo: 'Rock', Electro: 'Electric', Dendro: 'Grass', Hydro: 'Water', Pyro: 'Fire', Cryo: 'Ice' };
+  const LD = { r: 0, raf: 0, speed: 0, spinning: false, skip: false, ready: false };
+  // The 3D version of the intro (js/intro3d.js) takes over when WebGL and three.js are available.
+  let G3 = null;
+  const wait3D = ms => new Promise(res => {
+    if (window.Intro3D) return res(window.Intro3D);
+    const t = setTimeout(() => res(window.Intro3D || null), ms);
+    addEventListener('intro3d', () => { clearTimeout(t); res(window.Intro3D); }, { once: true });
+  });
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const r2 = (a, b) => rnd(a, b).toFixed(2);
+  const wrapEl = () => $('.wheel-wrap');
+  function spinStart(speed) {
+    const w = wrapEl(); if (!w || calm()) return;
+    LD.speed = speed;
+    if (LD.spinning) return;
+    LD.spinning = true;
+    let last = performance.now();
+    const step = now => {
+      if (!LD.spinning) return;
+      LD.r += LD.speed * Math.min(0.05, (now - last) / 1000); last = now;
+      w.style.setProperty('--r', LD.r.toFixed(2) + 'deg');
+      LD.raf = requestAnimationFrame(step);
+    };
+    LD.raf = requestAnimationFrame(step);
+  }
+  // Eases the wheel to a stop with element k at the top, starting at the speed it was spinning.
+  function spinStop(k) {
+    return new Promise(res => {
+      LD.spinning = false; cancelAnimationFrame(LD.raf);
+      const w = wrapEl(); if (!w || calm()) return res();
+      const a0 = LD.r, v = Math.max(LD.speed, 200); let target = -k * 360 / 7;
+      while (target < a0 + 200) target += 360;
+      const dur = 2 * (target - a0) / v * 1000, t0 = performance.now();
+      const tick = now => {
+        const p = Math.min(1, (now - t0) / dur), e = 1 - (1 - p) * (1 - p);
+        LD.r = a0 + (target - a0) * e; w.style.setProperty('--r', LD.r.toFixed(2) + 'deg');
+        if (p < 1 && !LD.skip) requestAnimationFrame(tick); else res();
+      };
+      requestAnimationFrame(tick);
+    });
+  }
+  function setLoad(p, msg) {
+    const ring = $('#ldring'); if (ring) ring.style.strokeDashoffset = (622 * (1 - Math.min(1, p))).toFixed(1);
+    const m = $('#ldmsg'); if (m && msg) m.textContent = msg;
+  }
+  function hideLoader() {
+    const l = $('#loader'); if (!l || l.classList.contains('done')) return;
+    LD.spinning = false; cancelAnimationFrame(LD.raf);
+    l.classList.add('done');
+    setTimeout(() => { l.remove(); if (G3) { G3.dispose(); G3 = null; } }, calm() ? 0 : 900);
+  }
+  function skipLoader() { LD.skip = true; if (LD.ready) hideLoader(); }
+  // Each element's own screen effect, as particles that clean themselves up.
+  const FX = {
+    Anemo: () => Array.from({ length: 10 }, () => `<svg class="gust" viewBox="0 0 400 100" preserveAspectRatio="none" style="top:${r2(0, 84)}%;--dl:${r2(0, 0.35)}s;--t:${r2(0.8, 1.25)}s;--flip:${Math.random() < 0.5 ? -1 : 1}"><path d="M0 70 C100 10,200 110,300 50 S380 30,400 40" pathLength="1"/></svg>`).join('') + '<i class="swirl"></i><i class="swirl s2"></i>',
+    Geo: () => '<i class="georing"></i><i class="georing g2"></i>' + Array.from({ length: 30 }, () => `<i class="shard" style="--a:${r2(0, 360)}deg;--d:${r2(26, 60)}vmax;--s:${r2(0.5, 1.6)};--r:${r2(-260, 260)}deg;--dl:${r2(0, 0.2)}s"></i>`).join(''),
+    Electro: () => Array.from({ length: 5 }, (_, k) => {
+      let x = rnd(8, 92), y = 0; const p = [[x.toFixed(1), 0]];
+      while (y < 100) { y = Math.min(100, y + rnd(6, 13)); x += rnd(-9, 9); p.push([x.toFixed(1), y.toFixed(1)]); }
+      const pts = p.map(q => q.join(',')).join(' ');
+      return `<svg class="bolt" viewBox="0 0 100 100" preserveAspectRatio="none" style="--dl:${(k * 0.11).toFixed(2)}s"><polyline points="${pts}" class="b1"/><polyline points="${pts}" class="b2"/></svg>`;
+    }).join('') + '<i class="flicker"></i>',
+    Dendro: () => '<i class="bloom"></i>' + Array.from({ length: 32 }, () => `<svg class="leaf" style="left:${r2(0, 100)}%;--s:${r2(14, 36)}px;--t:${r2(1.4, 2.3)}s;--dl:${r2(0, 0.5)}s;--sx:${r2(-70, 70)}px"><use href="#g-dendro"/></svg>`).join(''),
+    Hydro: () => '<svg class="wave w1" viewBox="0 0 1200 300" preserveAspectRatio="none"><path d="M0 150 Q150 50 300 150 T600 150 T900 150 T1200 150 V300 H0z"/></svg><svg class="wave w2" viewBox="0 0 1200 300" preserveAspectRatio="none"><path d="M0 170 Q150 90 300 170 T600 170 T900 170 T1200 170 V300 H0z"/></svg>' + Array.from({ length: 24 }, () => `<i class="bubble" style="left:${r2(0, 100)}%;--s:${r2(6, 24)}px;--t:${r2(1, 1.7)}s;--dl:${r2(0.1, 0.6)}s"></i>`).join(''),
+    Pyro: () => '<i class="heat"></i>' + Array.from({ length: 36 }, () => `<i class="flame" style="left:${r2(-4, 100)}%;--s:${r2(0.6, 1.8)};--t:${r2(0.9, 1.5)}s;--dl:${r2(0, 0.4)}s;--x:${r2(-50, 50)}px"></i>`).join(''),
+    Cryo: () => '<i class="frost"></i>' + Array.from({ length: 36 }, () => `<svg class="flake" style="left:${r2(0, 100)}%;--s:${r2(10, 32)}px;--t:${r2(1.3, 2.2)}s;--dl:${r2(0, 0.5)}s;--r:${r2(-320, 320)}deg"><use href="#g-cryo"/></svg>`).join('')
+  };
+  // One element's moment: the screen flashes, its symbol pops up big, and its effect fills the screen.
+  function flashElement(el, big) {
+    const layer = $('#ldfx'); if (!layer) return;
+    const box = document.createElement('div');
+    box.className = `fxb fx-${el.toLowerCase()}${big ? ' big' : ''}`;
+    box.style.setProperty('--el', ELV(el));
+    box.innerHTML = `<i class="fxflash"></i>${FX[el]()}<span class="fxicon"><img src="${D.ASSET}UI_Buff_Element_${EMBLEM[el]}.png" alt=""></span>`;
+    layer.appendChild(box);
+    setTimeout(() => box.remove(), 2800);
+  }
+  // The dial: a dark disc, engraved rings turning in opposite directions, the element names around the rim,
+  // a seven-point star joining the sockets, beams that light from the centre to each element, and gems between them.
+  function buildOrnament() {
+    const o = $('#orn'); if (!o) return;
+    const pt = (i, r, off = 0) => { const a = (-90 + i * 360 / 7 + off) * Math.PI / 180; return [+(100 + r * Math.cos(a)).toFixed(2), +(100 + r * Math.sin(a)).toFixed(2)]; };
+    const star = Array.from({ length: 7 }, (_, i) => pt((i * 3) % 7, 70).join(',')).join(' ');
+    const inner = Array.from({ length: 7 }, (_, i) => pt((i * 2) % 7, 70).join(',')).join(' ');
+    const gems = Array.from({ length: 7 }, (_, i) => { const [x, y] = pt(i, 70, 360 / 14); return `<rect class="gem" x="${x - 2.4}" y="${y - 2.4}" width="4.8" height="4.8" transform="rotate(45 ${x} ${y})"/><circle class="gemdot" cx="${pt(i, 61, 360 / 14)[0]}" cy="${pt(i, 61, 360 / 14)[1]}" r=".9"/>`; }).join('');
+    const spokes = WHEEL.map((el, i) => { const [x1, y1] = pt(i, 30), [x2, y2] = pt(i, 62); return `<line class="spoke" data-el="${el}" style="--el:${ELV(el)}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`; }).join('');
+    const bigTicks = Array.from({ length: 28 }, (_, i) => { const [x1, y1] = pt(0, 92.5, i * 360 / 28), [x2, y2] = pt(0, i % 4 ? 95.5 : 97.5, i * 360 / 28); return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`; }).join('');
+    const sun = Array.from({ length: 12 }, (_, i) => { const a = i * 30 * Math.PI / 180, b = (i * 30 + 15) * Math.PI / 180; return `${(100 + 27 * Math.sin(a)).toFixed(2)},${(100 - 27 * Math.cos(a)).toFixed(2)} ${(100 + 19 * Math.sin(b)).toFixed(2)},${(100 - 19 * Math.cos(b)).toFixed(2)}`; }).join(' ');
+    const names = WHEEL.join('  ✦  ').toUpperCase() + '  ✦  ';
+    o.innerHTML = `<defs>
+        <radialGradient id="ldisc" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#241f12"/><stop offset=".55" stop-color="#0d0c09"/><stop offset=".97" stop-color="#050505"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+        <linearGradient id="lgold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1c9"/><stop offset=".5" stop-color="#d3bc8e"/><stop offset="1" stop-color="#8a6a33"/></linearGradient>
+        <path id="lname" d="M100,100 m-81.5,0 a81.5,81.5 0 1,1 163,0 a81.5,81.5 0 1,1 -163,0"/>
+      </defs>
+      <circle cx="100" cy="100" r="99" fill="url(#ldisc)"/>
+      <g class="spin"><circle cx="100" cy="100" r="96" class="ticks"/><g class="bt">${bigTicks}</g></g>
+      <circle cx="100" cy="100" r="91.5" class="o1"/>
+      <g class="rev"><text class="names"><textPath href="#lname" textLength="508" lengthAdjust="spacing">${names}</textPath></text></g>
+      <circle cx="100" cy="100" r="77.5" class="o1"/><circle cx="100" cy="100" r="75.5" class="o2"/>
+      <g class="rot">
+        <polygon points="${star}" class="star"/><polygon points="${inner}" class="star s2"/>
+        ${spokes}${gems}
+      </g>
+      <g class="rev slow"><circle cx="100" cy="100" r="44" class="o2" stroke-dasharray="1 2.4"/></g>
+      <circle cx="100" cy="100" r="36" class="o1"/><circle cx="100" cy="100" r="33.5" class="o2"/>
+      <g class="spin fast"><polygon points="${sun}" class="sun"/></g>`;
+  }
+  (function () {
+    const l = $('#loader'); if (!l) return;
+    buildOrnament();
+    l.addEventListener('click', skipLoader);
+    // the character art and the emblem behind it shift a little with the pointer, for depth
+    l.addEventListener('pointermove', e => { l.style.setProperty('--mx', (e.clientX / innerWidth * 2 - 1).toFixed(3)); l.style.setProperty('--my', (e.clientY / innerHeight * 2 - 1).toFixed(3)); });
+    addEventListener('keydown', function k() { if ($('#loader')) skipLoader(); else removeEventListener('keydown', k); });
+    spinStart(14);
+  })();
+  // The opening: each element lights up on the wheel and takes over the screen for a moment.
+  async function intro() {
+    if (calm()) return;
+    G3 = await wait3D(2600);
+    if (LD.skip) return;
+    if (G3) {
+      // 3D: the ring of the seven elements rises out of the night sky and spins up
+      LD.spinning = false; cancelAnimationFrame(LD.raf); $('#loader').classList.add('gl');
+      await sleep(1900);                  // the emblems glide onto the ring first
+      if (LD.skip) return;
+      G3.spin();
+      await sleep(1600);
+      return;
+    }
+    await sleep(1000);
+    for (let k = 0; k < WHEEL.length; k++) {
+      if (LD.skip) return;
+      const el = WHEEL[k];
+      const m = $('#ldmsg'); if (m) m.textContent = el;
+      const em = document.querySelector(`.em[data-el="${el}"]`);
+      if (em) em.classList.add('lit');
+      const sp = document.querySelector(`.spoke[data-el="${el}"]`); if (sp) sp.classList.add('lit');
+      const w = wrapEl(); if (w) { w.style.setProperty('--lit', k + 1); w.style.setProperty('--el', ELV(el)); }
+      flashElement(el);
+      await sleep(1050);
+    }
+  }
+  async function revealCharacter() {
+    if (LD.skip || calm()) return hideLoader();
+    const pool = el => L.chars.filter(c => c.el === el && c.rank === 5 && plain(c));
+    const els = WHEEL.filter(e => pool(e).length);
+    if (!els.length) return hideLoader();
+    const el = els[Math.floor(Math.random() * els.length)], list = pool(el), c = list[Math.floor(Math.random() * list.length)];
+    const pic = new Image(); pic.src = splashOf(c);
+    const art = (pic.decode ? pic.decode() : Promise.resolve()).catch(() => { });
+    const l = $('#loader');
+    const fill = () => {
+      $('#ldimg').src = pic.src;
+      $('#ldname').textContent = c.name;
+      $('#ldel').innerHTML = `<span class="dot"></span>${esc(el)}`;
+      $('#ldstars').innerHTML = Array.from({ length: c.rank }, (_, i) => `<i style="--i:${i}">★</i>`).join('');
+      $('#ldchar').hidden = false;
+    };
+    if (G3) {
+      // 3D: the ring eases to a stop on the chosen element, its star chart draws, and the camera dives into its light
+      setLoad(1, 'Making a wish');
+      l.style.setProperty('--el', ELV(el));
+      await G3.land(el);
+      setLoad(1, el);
+      if (LD.skip) return hideLoader();
+      await art;
+      await G3.dive();
+      if (LD.skip) return hideLoader();
+      fill();
+      l.classList.add('showchar');
+      G3.ambient(el);
+      await sleep(5000);
+      return hideLoader();
+    }
+    l.classList.add('spinning');
+    setLoad(1, 'Choosing a character');
+    spinStart(620); await sleep(1300); await spinStop(WHEEL.indexOf(el));
+    if (LD.skip) return hideLoader();
+    l.style.setProperty('--el', ELV(el));
+    const chosen = l.querySelector(`.em[data-el="${el}"]`); if (chosen) chosen.classList.add('chosen');
+    l.classList.add('picked');
+    setLoad(1, el);
+    flashElement(el, true);
+    await Promise.all([art, sleep(1300)]);
+    if (LD.skip) return hideLoader();
+    fill();
+    l.classList.add('showchar');
+    setTimeout(() => { if (!LD.skip) flashElement(el, true); }, 2300);
+    await sleep(5200);
+    hideLoader();
+  }
+
+  // ---------- site settings, maintenance and updates ----------
+  // site.json (next to index.html, edited from admin.html) holds the live version and its notes, the maintenance
+  // switch, the trailers and the endgame guides. The site reads it on load, every 5 minutes and whenever the tab
+  // comes back into view. Maintenance shows to everyone at once; a new "version" makes open copies offer a refresh,
+  // and after refreshing the notes show once.
+  const SITE_FILE = 'site.json', SEEN_KEY = 'gdps:seenver';
+  let liveVersion = null, upShown = false, maintTimer = 0;
+  const isId = v => typeof v === 'string' && /^[\w-]{11}$/.test(v);
+  // Copy the video and guide lists from site.json over the built-in defaults, keeping only well-formed entries.
+  function applySite(cfg) {
+    const v = cfg.videos || {};
+    if (isId(v.hero)) YT.hero = v.hero;
+    if (Array.isArray(v.gallery)) { const g = v.gallery.filter(x => x && isId(x.id)).map(x => [x.id, String(x.title || '')]); if (g.length) YT.gallery = g; }
+    if (v.characters && typeof v.characters === 'object') { const c = {}; for (const k in v.characters) if (isId(v.characters[k])) c[k] = v.characters[k]; YT.chars = c; }
+    if (Array.isArray(cfg.endgame)) {
+      const eg = cfg.endgame.filter(g => g && g.title).map(g => ({ title: String(g.title), q: String(g.search || g.title), vids: (Array.isArray(g.videos) ? g.videos : []).filter(x => x && isId(x.id)).map(x => [x.id, String(x.title || ''), String(x.by || '')]) }));
+      ENDGAME.splice(0, ENDGAME.length, ...eg);
+    }
+  }
+  const untilText = until => {
+    const ms = Date.parse(until) - Date.now(); if (!Number.isFinite(ms)) return '';
+    if (ms <= 0) return 'Should be back any moment.';
+    const h = Math.floor(ms / 3600000), m = Math.ceil((ms % 3600000) / 60000);
+    return `Back in about ${h ? `${h} h ` : ''}${m} min.`;
+  };
+  function showMaintenance(mt) {
+    let o = $('#maint');
+    if (!o) { o = document.createElement('div'); o.id = 'maint'; o.setAttribute('role', 'alertdialog'); o.setAttribute('aria-labelledby', 'mt-h'); document.body.appendChild(o); }
+    o.innerHTML = `<div class="mt-in"><img class="mt-em" src="${D.ASSET}UI_Buff_Element_Rock.png" alt="" aria-hidden="true">
+      <h2 id="mt-h">Under maintenance</h2>
+      <p>${esc(mt.message || "We're updating the calculator. It'll be back shortly.")}</p>
+      ${mt.until ? `<p class="mt-eta" id="mt-eta">${esc(untilText(mt.until))}</p>` : ''}
+      <button type="button" class="pri" id="mretry">Check again</button></div>`;
+    document.body.classList.add('in-maint');
+    clearInterval(maintTimer);
+    if (mt.until) maintTimer = setInterval(() => { const e = $('#mt-eta'); if (e) e.textContent = untilText(mt.until); }, 30000);
+  }
+  function hideMaintenance() { const o = $('#maint'); if (o) o.remove(); document.body.classList.remove('in-maint'); clearInterval(maintTimer); }
+  function showUpdate(ver) {
+    if (upShown || $('.upbar')) return; upShown = true;
+    const b = document.createElement('div'); b.className = 'upbar'; b.setAttribute('role', 'status');
+    b.innerHTML = `<span><b>Version ${esc(ver)} is ready.</b> Refresh to update the calculator.</span><button type="button" class="pri sm" id="upreload">Refresh</button><button type="button" class="sec sm" id="updismiss">Later</button>`;
+    document.body.appendChild(b);
+  }
+  function showNotes(cfg) {
+    let seen = null; try { seen = localStorage.getItem(SEEN_KEY); localStorage.setItem(SEEN_KEY, cfg.version); } catch (e) { /* private mode */ }
+    if (seen && seen !== cfg.version && Array.isArray(cfg.notes) && cfg.notes.length) say(`Updated to version ${cfg.version}: ${cfg.notes.slice(0, 3).join(', ')}.`);
+  }
+  async function checkVersion() {
+    let cfg;
+    try { const r = await fetch(SITE_FILE + '?ts=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return; cfg = await r.json(); } catch (e) { return; }
+    if (!cfg || typeof cfg !== 'object') return;
+    const mt = cfg.maintenance && typeof cfg.maintenance === 'object' ? cfg.maintenance : { on: !!cfg.maintenance };
+    if (mt.on) showMaintenance(mt); else hideMaintenance();
+    if (liveVersion === null) { liveVersion = String(cfg.version || ''); applySite(cfg); showNotes(cfg); }
+    else if (cfg.version && String(cfg.version) !== liveVersion) showUpdate(String(cfg.version));
+  }
+  // ---------- start ----------
+  async function start() {
+    // maintenance check first, then every 5 minutes and whenever the tab comes back into view
+    // read site.json first (briefly), so the first page drawn already has the current videos and maintenance state
+    await Promise.race([checkVersion(), sleep(1500)]);
+    setInterval(checkVersion, 5 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
+    const eg = $('#endgame'); if (eg) eg.innerHTML = endgameHTML();
+    const vb = $('#vbox'); if (vb) { vb.addEventListener('close', () => { $('#vframe').innerHTML = ''; }); vb.addEventListener('click', e => { if (e.target === vb) closeVideo(); }); }
+    setLoad(0.08, 'Loading characters');
+    const opening = intro();
+    let s = null;
+    try { s = norm(JSON.parse(localStorage.getItem(STATE_KEY) || 'null')); } catch (e) { /* no saved build */ }
+    S = s || BLANK();
+    view = 'calc';
+    await onRoute();
+    try {
+      L = await D.loadLists(p => setLoad(0.08 + p * 0.72, p < 1 ? 'Loading characters, weapons and artifacts' : 'Loading your party'));
+    } catch (e) {
+      hideLoader();
+      const v = $('#view');
+      v.innerHTML = `<section class="band"><div class="wrap"><h2>Couldn't load game data</h2><p class="note">The character data comes from Project Amber (gi.yatta.moe), which didn't answer. Check your connection and try again.</p><div class="acts"><button type="button" class="pri" id="retry">Try again</button></div></div></section>`;
+      $('#retry').addEventListener('click', () => location.reload());
+      return;
+    }
+    if (!s && !fromLink) await makeSample(); else await ensureAll();
+    hist = [JSON.stringify(S)]; hi = 0;
+    setLoad(0.9);
+    await render();
+    save();
+    LD.ready = true;
+    if (LD.skip) { hideLoader(); return; }
+    await opening;
+    await revealCharacter();
+  }
+  window.gdps = { state: () => S, computeAll, memberStats, CH, WP, list: () => L, effLv };
+  start();
+})();
