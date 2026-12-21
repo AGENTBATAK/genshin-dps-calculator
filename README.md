@@ -2,7 +2,7 @@
 
 A free, unofficial Genshin Impact damage and DPS calculator with every character, weapon and artifact set, a live 3D intro, and official trailers. It's plain HTML, CSS and JavaScript, with no build step and no server code.
 
-Built with Claude Code: I set the direction and the design, reviewed every version and tested the numbers, and the AI wrote the code. How it was built and the main design decisions are at the end of this file.
+Built with Claude Code: I set the direction and the design, reviewed every version and tested the numbers, and the AI wrote the code. Every prompt I gave, and what each one changed, is in the [prompt log](PROMPTS.md). How it was built and the main design decisions are at the end of this file.
 
 ## Features
 
@@ -36,6 +36,7 @@ Character, weapon and artifact data and images load live from [Project Amber](ht
 | `js/data.js` | Loads and parses data from Project Amber, computes stats from growth curves, and reads effects out of constellation and passive text |
 | `js/app.js` | Views, state, saving, share links, videos, maintenance and update checks |
 | `js/intro3d.js` | The 3D loading intro (three.js, loaded from a CDN) |
+| `PROMPTS.md` | Every prompt used to build the site, and what each one changed |
 
 ## Run it on your computer
 
@@ -98,7 +99,7 @@ Unofficial fan-made tool, not affiliated with or endorsed by HoYoverse. Genshin 
 
 ## How it was built
 
-The site was built in one long conversation with Claude Code. These were the main phases, in order.
+The site was built in one long conversation with Claude Code. These were the main phases, in order. The [prompt log](PROMPTS.md) has every prompt and what it led to.
 
 ### 1. The calculator
 - Build a Genshin Impact DPS calculator from scratch that follows the game's damage rules and works for everyone.
