@@ -909,7 +909,8 @@
     h.innerHTML = S.hits.length ? S.hits.map(hitHTML).join('') : `<p class="note empty-rot">No hits yet. Press Add a hit to choose from your characters' talents.</p>`;
     justAdded.clear();
   }
-  function renderCalcParts() { if (!pick) fixSel(); renderSlots(); renderBuild(); renderQB(); renderEst(); renderHits(); enemyHTML(); const tl = $('#teams'); if (tl) tl.innerHTML = teamsHTML(); const tn = $('#tname'); if (tn) tn.placeholder = teamName(); update(); undoBtns(); }
+  // Does nothing if the visitor moved to another page while a character was loading.
+  function renderCalcParts() { if (!$('.app')) return; if (!pick) fixSel(); renderSlots(); renderBuild(); renderQB(); renderEst(); renderHits(); enemyHTML(); const tl = $('#teams'); if (tl) tl.innerHTML = teamsHTML(); const tn = $('#tname'); if (tn) tn.placeholder = teamName(); update(); undoBtns(); }
 
   // ---------- motion helpers ----------
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1302,7 +1303,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     tween($('#ytdps'), A.tot / time);
   }
   let showT = 0, showI = 0;
-  function stopShow() { clearInterval(showT); showT = 0; if (window.Home3D) Home3D.stop(); }
+  function stopShow() { clearInterval(showT); showT = 0; }
   // The 3D meadow behind the landing page (js/home3d.js). It waits for the intro to finish, and the official trailer takes its place where 3D isn't available.
   let sceneTry = 0;
   function startScene(n = 0) {
@@ -1452,7 +1453,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
       document.body.dataset.view = view;
       document.querySelectorAll('.nav a').forEach(a => { if (a.getAttribute('href') === '#' + (view === 'character' ? 'characters' : view === 'weapon' ? 'weapons' : view)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     };
-    stopShow();
+    stopShow(); if (window.Home3D) Home3D.stop();
     if (view === 'home') {
       await swap(() => { nav(); v.innerHTML = homeHTML(); });
       document.title = 'Genshin DPS Calculator';
