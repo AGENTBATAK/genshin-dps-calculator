@@ -1,9 +1,9 @@
 {
-  "version": "2.1.0",
+  "version": "2.2.0",
   "notes": [
-    "a much simpler calculator that starts empty",
-    "team buffs switch themselves on",
-    "4-piece artifact set effects now count"
+    "reworked DPS, with its own rotation for every character",
+    "reactions such as Vaporize and Hyperbloom count by themselves",
+    "more team buffs and character passives count"
   ],
   "maintenance": {
     "on": false,

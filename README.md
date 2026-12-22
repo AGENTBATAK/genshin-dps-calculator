@@ -34,6 +34,7 @@ Character, weapon and artifact data and images load live from [Project Amber](ht
 | `css/style.css` | All site styles |
 | `css/loader.css` | The loading intro and character reveal |
 | `js/calc.js` | Damage formulas (pure functions) |
+| `js/rotations.js` | The 20-second rotation, usual set and main stats of every character |
 | `js/data.js` | Loads and parses data from Project Amber, computes stats from growth curves, and reads effects out of constellation and passive text |
 | `js/app.js` | Views, state, saving, share links, videos, maintenance and update checks |
 | `js/intro3d.js` | The 3D loading intro (three.js, loaded from a CDN) |
@@ -145,16 +146,18 @@ This took the most rounds.
 
 ## Design decisions
 
-- **Constellations and refinements have to matter.** At first, going from C0 to C6 or R1 to R5 barely changed the numbers, because only base stats were counted. Rather than hand-code hundreds of effects, the calculator reads each constellation and weapon passive and applies the bonuses it can read with confidence, each with its own switch. Xiangling with The Catch now goes from 6,603 DPS at C0 R1 to 9,821 at C6 R5.
-- **Ask only what the player knows.** People know their level, weapon and artifacts, not buff uptimes or hit counts. The calculator asks for the first three and works out the rest, then lists the team buffs it counted so nothing is hidden. Reactions stay off until chosen, and the page says so.
+- **Constellations and refinements have to matter.** At first, going from C0 to C6 or R1 to R5 barely changed the numbers, because only base stats were counted. Rather than hand-code hundreds of effects, the calculator reads each constellation and weapon passive and applies the bonuses it can read with confidence, each with its own switch. Xiangling on her own with The Catch now goes from 3,471 DPS at C0 R1 to 5,435 at C6 R5.
+- **Ask only what the player knows.** People know their level, weapon and artifacts, not buff uptimes or hit counts. The calculator asks for the first three and works out the rest, then lists the team buffs it counted so nothing is hidden. Reactions the team can set off are counted automatically, and the results list which ones.
 - **The intro shouldn't look like gambling.** A slot reel looked flashy but read as a gacha slot machine, the wrong message for a tool meant to help players. It became a celestial globe and star chart, which fits Genshin's constellations. A frame-rate check showed the earlier jank was the motion design, not performance, so the intro is now one continuous eased shot.
 - **Embed, don't re-host.** Trailers are official videos embedded from YouTube's privacy-enhanced player, and every video was checked against the official Genshin Impact channel. No HoYoverse video is copied onto this site.
 - **An admin page without a server.** The site is static and free to host, so there's no login backend. The admin page edits one file, `site.json`, and commits it through GitHub's API with a fine-grained token limited to this repository. The token stays in the browser and is only sent to GitHub.
-- **Check the math.** Damage follows the game's formula, and results were compared against hand calculations for several characters and weapons. The known gaps are listed below.
+- **A real rotation for every character.** The first version guessed hit counts from talent names and came out far too low. All 138 characters now have their own 20-second rotation in `js/rotations.js`, checked against the live talent data, with the reactions and passives that drive their damage.
+- **Check the math.** Damage follows the game's formula, and results were compared against hand calculations and 439 published team figures. The known gaps are listed below.
 
 ## Honest notes
 
 - The damage formulas were checked against hand calculations and the game's numbers for a few characters and weapons, but there are no automated tests yet.
 - Reading bonuses out of constellation and passive text is a heuristic. It skips anything it can't read with confidence, and assumes effects are active with full stacks.
-- 4-piece set effects assume you use the set as intended, usually with full stacks. Extra hits, reaction-only set bonuses and character passives aren't counted.
+- Rotations are estimates of normal play. Against 439 team figures on [GI-Rec](https://senjeyb.github.io/gi-rec/en/best-teams/), set up as closely as possible, the calculator's median result is 65% of the published number. For the 89 teams with the newest Snezhnaya characters it is 45%, because their hit timings are my least certain estimates. Use it to compare builds and teams, not as an exact in-game number.
+- 4-piece set effects assume you use the set as intended, usually with full stacks. The main damage passives count, but some smaller extra hits and reaction-only set bonuses don't.
 - The site depends on Project Amber for game data; if that site is down, the calculator can't load characters.

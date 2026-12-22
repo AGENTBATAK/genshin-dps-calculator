@@ -72,17 +72,28 @@
   }
   const crit = (nc, cr, cd) => { nc = Math.max(0, nc); cr = clamp(cr, 0, 1); return { nc, cr: nc * (1 + cd), avg: nc * (1 + cr * cd), rate: cr }; };
 
+  const at = (o, k) => o && num(o[k]) || 0;
+  const rxd = (f, t) => at(f.rxd, String(t).replace(/ \(.*/, ''));  // the character's own bonus for that Lunar or Stellar reaction
   // h: hit row. sc: scaling in % {atk,hp,def,em}. team: [{id, st}] where st = final stats.
   // st: {lvl, el, atk, hp, def, em, cr, cd (fractions), dmg:{Element: fraction}, all, cat:{na,ca,plunge,skill,burst}}
   // E: enemy {lvl, dr, di, red, res:{el:%}, shred:{el:%}}
+  // A row can react on only some of its hits: rxs is that share, and the average blends reacting and plain hits.
   function hit(h, sc, team, E) {
+    const r = hit1(h, sc, team, E), s = h.rxs == null ? 1 : clamp(num(h.rxs, 1), 0, 1);
+    if (h.kind !== 'talent' || h.rx === 'none' || s >= 1 || r.warn) return r;
+    const p = hit1({ ...h, rx: 'none' }, sc, team, E);
+    r.avg = s * r.avg + (1 - s) * p.avg;
+    for (const k in r.per) r.per[k] = r.avg;
+    return r;
+  }
+  function hit1(h, sc, team, E) {
     const res = el => resMult((num(E.res[el], 10) - num(E.shred[el])) / 100);
     if (h.kind === 'lsi') {
       const t = LSI[h.type], ps = [];
       team.forEach(m => {
         const k = h.co && h.co[m.id]; if (!k || !k.on || !m.st) return;
         const f = m.st;
-        ps.push({ id: m.id, v: Math.max(0, t.k * lvm(f.lvl) * (1 + h.bb / 100) * (1 + emLS(f.em) + (h.rxb + num(k.b)) / 100) * (1 + h.elev / 100) * res(t.el)), cr: clamp(f.cr, 0, 1), cd: f.cd });
+        ps.push({ id: m.id, v: Math.max(0, t.k * lvm(f.lvl) * (1 + h.bb / 100) * (1 + emLS(f.em) + rxd(f, h.type) + (h.rxb + num(k.b)) / 100) * (1 + h.elev / 100) * res(t.el)), cr: clamp(f.cr, 0, 1), cd: f.cd });
       });
       if (!ps.length) return { nc: 0, cr: 0, avg: 0, el: t.el, per: {}, warn: 'Tick at least one character who applied the elements.' };
       const sum = vals => vals.slice().sort((a, b) => b - a).reduce((a, v, r) => a + v * (W[r] || 0), 0);
@@ -101,7 +112,7 @@
     const base = ((sc.atk || 0) * f.atk + (sc.hp || 0) * f.hp + (sc.def || 0) * f.def + (sc.em || 0) * f.em) / 100;
     let r, el = h.el;
     if (h.kind === 'talent') {
-      let flat = h.flat, amp = 1;
+      let flat = h.flat + (el === 'Geo' ? num(f.geoF) : 0), amp = 1;
       const ak = ampK(h.rx, el), ck = catK(h.rx, el);
       if (ak) amp = ak * (1 + emAmp(f.em) + h.rxb / 100);
       if (ck) flat += ck * lvm(f.lvl) * (1 + emCat(f.em) + h.rxb / 100);
@@ -110,7 +121,7 @@
       r = crit(nc, f.cr + (f.ccr[h.cat] || 0) + h.cr / 100, f.cd + h.cd / 100);
     } else if (h.kind === 'trans') {
       const t = TRANS[h.type]; el = transEl(h);
-      let b = t.k * lvm(f.lvl) * (1 + emTr(f.em) + h.rxb / 100) + h.rf, amp = 1;
+      let b = t.k * lvm(f.lvl) * (1 + emTr(f.em) + h.rxb / 100) + h.rf + at(f.rfl, h.type), amp = 1;
       const ak = ampK(h.chain, el);
       if (ak) amp = ak * (1 + emAmp(f.em) + h.cb / 100);
       if (h.chain === 'aggravate' && el === 'Electro') b += 1.15 * lvm(f.lvl) * (1 + emCat(f.em) + h.cb / 100);
@@ -119,8 +130,8 @@
     } else {
       const t = LSD[h.type];
       const k = h.type === 'Stellar-Conduct' ? (h.rec >= 1 ? 1.4 + 0.05 * Math.min(Math.floor(h.rec), 12) : 1) : t.k;
-      const nc = (k * base * h.bm / 100 * (1 + h.bb / 100) * (1 + emLS(f.em) + h.rxb / 100) + h.rf) * (1 + h.elev / 100) * res(el);
-      r = crit(nc, f.cr + h.cr / 100, f.cd + h.cd / 100);
+      const nc = (k * base * h.bm / 100 * (1 + h.bb / 100) * (1 + emLS(f.em) + rxd(f, h.type) + h.rxb / 100) + h.rf + at(f.rfl, h.type)) * (1 + h.elev / 100) * res(el);
+      r = crit(nc, f.cr + at(f.rcr, h.type) + h.cr / 100, f.cd + at(f.rcd, h.type) + h.cd / 100);
     }
     r.el = el; r.per = { [m.id]: r.avg };
     return r;

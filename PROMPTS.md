@@ -72,3 +72,4 @@ This part took the most rounds. After each one I reviewed the result and gave sp
 | 37 | Add an admin page so I can manage the YouTube links and start maintenance without editing code. | The admin page, which saves changes to GitHub. |
 | 38 | Deploy the site to GitHub Pages. | This repository. |
 | 39 | Simplify the calculator so anyone can use it without help, and remove the preloaded characters, which confuse visitors. | An empty start with four slots, one short form per character, buffs and set effects that switch themselves on, and everything else folded away under Advanced. |
+| 40 | The DPS figures are not accurate. Audit and correct the calculation. | Hand-written rotations for all 138 characters, automatic reactions, more team buffs and passives, sensible default builds, and a comparison with 439 published team figures. |

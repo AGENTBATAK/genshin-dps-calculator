@@ -49,28 +49,63 @@
     { id: 'vv', set: 'Viridescent Venerer', name: 'Viridescent Venerer (4-piece)', note: 'Enemy RES −40% to the swirled element.', el: ['Pyro', 'Hydro', 'Electro', 'Cryo'], fx: q => ({ shred: { [q.el]: 40 } }) },
     { id: 'deep', set: 'Deepwood Memories', name: 'Deepwood Memories (4-piece)', note: 'Enemy Dendro RES −30% after the wearer hits with Dendro.', fx: () => ({ shred: { Dendro: 30 } }) },
     { id: 'scroll', set: 'Scroll of the Hero of Cinder City', name: 'Scroll of the Hero of Cinder City (4-piece)', note: 'Party +12% DMG for the element that reacted, or +40% if the wearer uses Nightsoul.', party: true, el: ['Pyro', 'Hydro', 'Electro', 'Cryo', 'Anemo', 'Geo', 'Dendro'], fx: q => ({ [q.el]: q.by && /Nightsoul/i.test(charOf(q.by).talents.map(t => t.desc).join(' ')) ? 0.4 : 0.12 }) },
-    { id: 'silk', set: "Silken Moon's Serenade", name: "Silken Moon's Serenade (4-piece)", note: 'Party Elemental Mastery +60 after the wearer deals Elemental DMG.', party: true, fx: () => ({ em: 60 }) },
+    { id: 'silk', set: "Silken Moon's Serenade", name: "Silken Moon's Serenade (4-piece)", note: 'Party Elemental Mastery +60 after the wearer deals Elemental DMG, or +120 with two Nod-Krai characters.', party: true, fx: () => ({ em: teamX().moon > 1 ? 120 : 60 }) },
+    { id: 'furnace', set: 'Heart of the Furnace', name: 'Heart of the Furnace (4-piece)', note: 'Party Stellar reaction DMG +50%.', party: true, fx: () => ({ stel: teamX().st ? 0.5 : 0 }) },
+    { id: 'gleam', find: ms => teamX().lunar ? ms.find(m => GLEAM.some(s => has4(m, s))) : null, name: 'Gleaming Moon', note: "Party Lunar reaction DMG +10% for each different one of Night of the Sky's Unveiling and Silken Moon's Serenade.", party: true, fx: () => ({ lun: 0.1 * GLEAM.filter(s => filled().some(m => has4(m, s))).length }) },
     { id: 'zl', who: '10000030', name: "Zhongli's Jade Shield", note: 'Enemy RES −20% to every element while shielded characters attack.', fx: () => ({ shred: Object.fromEntries(ELS.map(e => [e, 20])) }) },
-    { id: 'ben', who: '10000032', name: 'Bennett: Fantastic Voyage', note: "Flat ATK = Bennett's base ATK (character + weapon) × his burst's ATK Bonus Ratio, +20% of base ATK at C1.", one: true,
+    { id: 'ben', who: '10000032', name: 'Bennett: Fantastic Voyage', party: true, note: "Flat ATK = Bennett's base ATK (character + weapon) × his burst's ATK Bonus Ratio, +20% of base ATK at C1.",
       fx: (q, x) => { const t = x.c.talents.find(s => s.slot === 'bu'); const r = D.talentNum(t, /ATK Bonus Ratio/i, effLv(x.m, x.c, 'bu')) + (x.m.con >= 1 ? 0.2 : 0); return { atk: x.ms.base.atk * r }; } },
     { id: 'sara', who: '10000056', name: 'Kujou Sara: Tengu Juurai', note: "Flat ATK = Sara's base ATK × her skill's ATK Bonus Ratio.", one: true,
       fx: (q, x) => { const t = x.c.talents.find(s => s.slot === 'sk'); return { atk: x.ms.base.atk * D.talentNum(t, /ATK Bonus Ratio/i, effLv(x.m, x.c, 'sk')) }; } },
-    { id: 'mona', who: '10000041', name: 'Mona: Omen', note: "Party DMG Bonus from Mona's burst while Omen lasts.", party: true,
-      fx: (q, x) => ({ all: D.talentNum(x.c.talents.find(s => s.slot === 'bu'), /^DMG Bonus$/i, effLv(x.m, x.c, 'bu')) }) },
-    { id: 'furina', who: '10000089', name: 'Furina: Let the People Rejoice', note: 'Party DMG Bonus at maximum Fanfare (300, or 400 from C1).', party: true,
-      fx: (q, x) => ({ all: (x.m.con >= 1 ? 400 : 300) * D.talentNum(x.c.talents.find(s => s.slot === 'bu'), /Fanfare to DMG Increase/i, effLv(x.m, x.c, 'bu')) }) },
+    { id: 'mona', who: '10000041', name: 'Mona: Omen', note: "Party DMG Bonus from Mona's burst. Counted at half, because Omen lasts only part of the rotation.", party: true,
+      fx: (q, x) => ({ all: 0.5 * D.talentNum(x.c.talents.find(s => s.slot === 'bu'), /^DMG Bonus$/i, effLv(x.m, x.c, 'bu')) }) },
+    { id: 'furina', who: '10000089', name: 'Furina: Let the People Rejoice', note: 'Party DMG Bonus at 240 Fanfare on average (360 from C1). The most is 300, or 400 from C1.', party: true,
+      fx: (q, x) => ({ all: (x.m.con >= 1 ? 360 : 240) * D.talentNum(x.c.talents.find(s => s.slot === 'bu'), /Fanfare to DMG Increase/i, effLv(x.m, x.c, 'bu')) }) },
     { id: 'kazuha', who: '10000047', name: 'Kazuha: Poetics of Fuubutsu', note: "Party +0.04% DMG per point of Kazuha's Elemental Mastery for the swirled element.", party: true, el: ['Pyro', 'Hydro', 'Electro', 'Cryo'],
       fx: (q, x) => ({ [q.el]: 0.0004 * x.ms.st.em }) },
     { id: 'sucrose', who: '10000043', name: 'Sucrose: Mollis Favonius', note: "Everyone except Sucrose gets Elemental Mastery equal to 20% of hers.", party: true, notSelf: true,
       fx: (q, x) => ({ em: 0.2 * x.ms.st.em }) },
     { id: 'nahida', who: '10000073', name: 'Nahida: Compassion Illuminated', note: "Elemental Mastery equal to 25% of the party's highest EM (max 250) for the character in her burst field.", one: true,
-      fx: (q, x) => ({ em: Math.min(250, 0.25 * Math.max(0, ...Object.values(x.all).filter(Boolean).map(s => s.st.em))) }) }
+      fx: (q, x) => ({ em: Math.min(250, 0.25 * Math.max(0, ...Object.values(x.all).filter(Boolean).map(s => s.st.em))) }) },
+    { id: 'yelan', who: '10000060', name: 'Yelan: Adapt With Ease', note: 'The character on the field gets DMG that climbs from 1% to 50% over 15 seconds. Counted at 25%, the average.', one: true, fx: () => ({ all: 0.25 }) },
+    { id: 'raiden', who: '10000052', name: 'Raiden Shogun: Eye of Stormy Judgment', note: "Teammates' Elemental Burst DMG rises with their Energy cost. Counted for a 70-Energy burst.", party: true, notSelf: true, fx: (q, x) => ({ burst: 70 * tn(x, 'sk', /Elemental Burst DMG Bonus/i) }) },
+    { id: 'rosaria', who: '10000045', name: 'Rosaria: Shadow Samaritan', note: "Teammates get CRIT Rate equal to 15% of Rosaria's, up to 15%.", party: true, notSelf: true, fx: (q, x) => ({ cr: Math.min(0.15, 0.15 * x.ms.st.cr) }) },
+    { id: 'candace', who: '10000072', name: 'Candace: Prayer of the Crimson Crown', note: "Party Normal Attack Elemental DMG from Candace's burst.", party: true, fx: (q, x) => ({ na: tn(x, 'bu', /^DMG Bonus/i) }) },
+    { id: 'faruzan', who: '10000076', name: "Faruzan: The Wind's Secret Ways", note: 'Party Anemo DMG Bonus, and enemy Anemo RES goes down.', party: true, fx: (q, x) => ({ Anemo: tn(x, 'bu', /Anemo DMG Bonus/i), shred: { Anemo: 100 * tn(x, 'bu', /Anemo RES Decrease/i) } }) },
+    { id: 'shenhe', who: '10000063', name: "Shenhe: Divine Maiden's Deliverance", note: 'Party Cryo DMG +15%, and enemy Cryo and Physical RES goes down. Icy Quill damage is not included.', party: true, fx: (q, x) => { const v = 100 * tn(x, 'bu', /RES Decrease/i); return { Cryo: 0.15, shred: { Cryo: v, Physical: v } }; } },
+    { id: 'gorou', who: '10000055', name: "Gorou: Inuzaka All-Round Defense", note: 'Party flat DEF, and Geo DMG +15% with three Geo characters.', party: true, fx: (q, x) => ({ def: tn(x, 'sk', /DEF Increase/i), Geo: x.n.Geo >= 3 ? tn(x, 'sk', /Geo DMG Bonus/i) : 0 }) },
+    { id: 'chev', who: '10000090', name: 'Chevreuse: Coordinated Tactics', note: 'In a team of only Pyro and Electro characters: enemy Pyro and Electro RES −40%, and ATK +1% per 1,000 of her Max HP, up to 40%.', party: true, fx: (q, x) => x.n.Pyro && x.n.Electro && Object.keys(x.n).length === 2 ? { atkP: Math.min(0.4, x.ms.st.hp / 1e5), shred: { Pyro: 40, Electro: 40 } } : {} },
+    { id: 'iansan', who: '10000110', name: 'Iansan: The Three Principles of Power', note: "The character on the field gets ATK from Iansan's ATK.", one: true, fx: (q, x) => ({ atk: Math.min(tn(x, 'bu', /Max ATK Bonus/i), x.ms.st.atk * tn(x, 'bu', /High Nightsoul Points ATK/i)) }) },
+    { id: 'nicole', who: '10000131', name: 'Nicole: Guidance of Theosis', note: "Party ATK from Nicole's ATK, plus 300.", party: true, fx: (q, x) => ({ atk: 300 + Math.min(tn(x, 'sk', /Max ATK Bonus/i), x.ms.st.atk * tn(x, 'sk', /ATK Bonus Ratio/i)) }) },
+    { id: 'ineffa', who: '10000116', name: 'Ineffa: Panoramic Permutation Protocol', note: "The character on the field gets Elemental Mastery equal to 6% of Ineffa's ATK.", one: true, fx: (q, x) => ({ em: 0.06 * x.ms.st.atk }) },
+    { id: 'danica', who: '10000147', name: 'Danica: Storm Anchor', note: "Party ATK from Danica's ATK. Enemy Electro RES −15%, or Electro and Cryo RES −30% with Stellar-Conduct.", party: true, fx: (q, x) => ({ atk: Math.min(tn(x, 'bu', /Max ATK Bonus/i), x.ms.st.atk * tn(x, 'bu', /ATK Bonus Ratio/i)), shred: teamX().sc ? { Electro: 30, Cryo: 30 } : { Electro: 15 } }) },
+    { id: 'anastasya', who: '10000149', name: 'Anastasya: Accolades', note: 'Party CRIT DMG +12% after her skill. While she is off the field, her burst also raises party Stellar reaction DMG.', party: true, fx: (q, x) => ({ cd: 0.12, stel: teamX().st && fieldOf() !== x.m ? tn(x, 'bu', /Reaction DMG Increase/i) : 0 }) },
+    { id: 'columbina', who: '10000125', name: 'Columbina: Moonlit Melancholy', note: 'Party Lunar reaction DMG Bonus in her Lunar Domain.', party: true, fx: (q, x) => ({ lun: teamX().lunar ? tn(x, 'bu', /Lunar Reaction DMG Bonus/i) : 0 }) },
+    { id: 'illuga', who: '10000127', name: "Illuga: Oriole-Song", note: "Flat DMG from Illuga's Elemental Mastery on the team's Geo and Lunar-Crystallize hits.", party: true, fx: (q, x) => { const k = Math.min(3, (x.n.Geo || 0) + (x.n.Hydro || 0)) - 1, em = x.ms.st.em; return { geoF: em * (tn(x, 'bu', /^Geo DMG Bonus/i) + [0.07, 0.14, 0.24][Math.max(0, k)]), lzF: teamX().lz ? em * (tn(x, 'bu', /Lunar-Crystallize Reaction DMG Bonus/i) + [0.48, 0.96, 1.6][Math.max(0, k)]) : 0 }; } },
+    { id: 'hymn', who: '10000119', name: 'Lauma: Pale Hymn', note: "Flat DMG from Lauma's Elemental Mastery on bloom reactions, and Lunar-Bloom CRIT Rate +10% and CRIT DMG +20%.", party: true, fx: (q, x) => ({ blF: x.ms.st.em * tn(x, 'bu', /^Bloom, Hyperbloom/i), ...(teamX().lb ? { lbF: x.ms.st.em * tn(x, 'bu', /^Lunar-Bloom DMG Increase/i), lbcr: 0.1, lbcd: 0.2 } : {}) }) },
+    { id: 'xilonen', who: '10000103', name: "Xilonen: Yohual's Scratch", note: "Enemy RES goes down for Geo and for the team's Pyro, Hydro, Cryo and Electro.", fx: (q, x) => { const v = 100 * tn(x, 'sk', /RES Decrease/i), l = ['Pyro', 'Hydro', 'Cryo', 'Electro'].filter(e => x.n[e]); const o = Object.fromEntries(l.map(e => [e, v])); if (l.reduce((s, e) => s + x.n[e], 0) < 3) o.Geo = v; return { shred: o }; } },
+    { id: 'citlali', who: '10000107', name: "Citlali: Mamaloaco's Frigid Rain", note: 'Enemy Pyro and Hydro RES −20% after Melt or Frozen.', fx: (q, x) => ({ shred: x.n.Pyro || x.n.Hydro ? { Pyro: 20, Hydro: 20 } : {} }) },
+    { id: 'escoffier', who: '10000112', name: 'Escoffier: Inspiration-Immersed Seasoning', note: 'Enemy Hydro and Cryo RES −5%, −10%, −15% or −55% with one to four Hydro or Cryo characters.', fx: (q, x) => { const v = [0, 5, 10, 15, 55][Math.min(4, (x.n.Hydro || 0) + (x.n.Cryo || 0))]; return { shred: { Hydro: v, Cryo: v } }; } },
+    { id: 'vody', who: '10000140', name: 'Vodyanitsa: Sonorous Dawn', note: 'Enemy Hydro and Cryo RES goes down, and Anemo RES −35% with Stellar Swirl.', fx: (q, x) => { const v = 100 * tn(x, 'sk', /RES Reduction$/i); return { shred: { Hydro: v, Cryo: v, ...(teamX().ss ? { Anemo: 35 } : {}) } }; } },
+    { id: 'lauma', who: '10000119', name: 'Lauma: Dawnless Rest of Karsikko', note: 'Enemy Dendro and Hydro RES goes down.', fx: (q, x) => { const v = 100 * tn(x, 'sk', /RES Decrease$/i); return { shred: { Dendro: v, Hydro: v } }; } },
+    { id: 'polestar', find: ms => teamX().sc ? ms[0] : null, name: 'Polestar Field', note: 'Party Cryo and Electro DMG +36% and enemy Physical RES −40% inside the field Stellar-Conduct creates. Counted for 8 recorded hits; the range is 20% to 40%.', party: true, fx: () => ({ Cryo: 0.36, Electro: 0.36, shred: { Physical: 40 } }) },
+    { id: 'durin', who: '10000123', name: 'Durin: Dragon of White Flame', note: "In a team without Hydro or Cryo: enemy RES −20% for Pyro and the element it reacts with, or −35% with two Hexerei characters.", fx: (q, x) => { const t = teamX(); if (!t.light) return {}; const v = t.hex ? 35 : 20, o = { Pyro: v }; ['Electro', 'Dendro', 'Geo'].forEach(e => { if (x.n[e]) o[e] = v; }); return x.n.Electro || x.n.Dendro || x.n.Geo || x.n.Anemo ? { shred: o } : {}; } },
+    { id: 'fischl', who: '10000031', name: 'Fischl: Phantasmal Nocturne', note: 'With two Hexerei characters: ATK +22.5% after Overloaded, or Elemental Mastery +90 after Electro-Charged.', party: true, fx: (q, x) => teamX().hex ? { ...(x.n.Pyro ? { atkP: 0.225 } : {}), ...(x.n.Hydro ? { em: 90 } : {}) } : {} },
+    { id: 'suchex', who: '10000043', name: 'Sucrose: Sevenfold Transmutation', note: 'With two Hexerei characters: party DMG +5.7%.', party: true, fx: () => ({ all: teamX().hex ? 0.057 : 0 }) },
+    { id: 'prune', who: '10000132', name: 'Prune: Tolling Synchronicity', note: "Teammates' DMG goes up with Prune's ATK above 2,000, up to 50%.", party: true, notSelf: true, fx: (q, x) => ({ all: Math.min(0.5, Math.max(0, x.ms.st.atk - 2000) * 0.00025) }) },
+    { id: 'qiqi', who: '10000035', name: 'Qiqi: Seven Sacred Treasures', note: 'Party Stellar reaction DMG +50%.', party: true, fx: () => ({ stel: teamX().st ? 0.5 : 0 }) },
+    { id: 'mizuki', who: '10000109', name: 'Mizuki: Vast Be the Dream', note: "Teammates get Elemental Mastery equal to 10% of Mizuki's while she is on the field.", party: true, notSelf: true, fx: (q, x) => ({ em: fieldOf() === x.m ? 0.1 * x.ms.st.em : 0 }) },
+    { id: 'superc', find: ms => { const x = teamX(); return x.n.Cryo && x.n.Electro && !x.sc ? ms.find(m => charOf(m).el === 'Electro') : null; }, name: 'Superconduct', note: 'Enemy Physical RES −40% when Cryo meets Electro.', fx: () => ({ shred: { Physical: 40 } }) }
   ];
+  const GLEAM = ["Night of the Sky's Unveiling", "Silken Moon's Serenade"];
+  // A value from the talent table of the character giving the buff.
+  const tn = (x, slot, re) => D.talentNum(x.c.talents.find(t => t.slot === slot), re, effLv(x.m, x.c, slot));
   const ENEMY = () => ({ lvl: 100, dr: 0, di: 0, red: 0, res: Object.fromEntries(ELS.map(e => [e, 10])), shred: Object.fromEntries(ELS.map(e => [e, 0])) });
   const RESO = () => ({ Pyro: true, Hydro: true, Cryo: false, Geo: false, Dendro: 50 });
   const HIT = (kind, c) => ({
     id: uid(), kind, c: c || '', n: 1, name: '', src: '', el: 'Pyro', cat: 'na', atk: kind === 'talent' || kind === 'lsd' ? 100 : 0, hp: 0, def: 0, em: 0,
-    bonus: 0, cr: 0, cd: 0, flat: 0, bm: 100, elev: 0, ign: 0, rx: 'none', rxb: 0, type: '', sel: 'Hydro', chain: 'none', cb: 0, tcr: 0, tcd: 0, bb: 0, rf: 0, rec: 0, co: {}
+    bonus: 0, cr: 0, cd: 0, flat: 0, bm: 100, elev: 0, ign: 0, rx: 'none', rxb: 0, type: '', sel: 'Hydro', chain: 'none', cb: 0, tcr: 0, tcd: 0, bb: 0, rf: 0, rec: 0,
+    rxs: 1, xa: 0, xh: 0, xd: 0, xe: 0, co: {}   // share of these hits that react, and extra scaling in % of ATK, Max HP, DEF and EM
   });
   const BLANK = () => ({ v: 2, time: 20, sel: 0, field: '', rot: 'auto', ov: {}, team: [0, 1, 2, 3].map(MEMBER), reso: RESO(), enemy: ENEMY(), hits: [], qb: {} });
 
@@ -87,7 +122,7 @@
     return x;
   }
   const cleanId = v => String(v == null ? '' : v).replace(/[^a-z0-9-]/gi, '').slice(0, 24);
-  const cleanFx = o => { const r = {}; if (o && typeof o === 'object') for (const k in o) if (/^(?:c[1-6]|w|s)-\d{1,2}$/.test(k)) r[k] = !!o[k]; return r; };
+  const cleanFx = o => { const r = {}; if (o && typeof o === 'object') for (const k in o) if (/^(?:c[1-6]|w|s|t)-\d{1,2}$/.test(k)) r[k] = !!o[k]; return r; };
   function norm(d) {
     if (!d || typeof d !== 'object' || !Array.isArray(d.team)) return null;
     const s = fill(d, { v: 2, time: 20, sel: 0 });
@@ -196,18 +231,48 @@
   const subsOf = (m, c) => m.a.q === 'custom' || !c ? m.a.sub : presetSubs(m.a.q, scaleOf(c));
   // Bonuses read from the unlocked constellations and the weapon passive at its refinement (see GD.readEffects).
   // Each is on unless the user turned it off; ones with a rare trigger (near death, on a kill) start off.
+  const RXB = { 'Stellar-Conduct': ['sc', 'stel'], 'Stellar Swirl': ['ss', 'stel'], 'Lunar-Charged': ['lc', 'lun'], 'Lunar-Bloom': ['lb', 'lun'], 'Lunar-Crystallize': ['lz', 'lun'] };
+  const MOON = ['Ineffa', 'Flins', 'Lauma', 'Aino', 'Nefer', 'Columbina', 'Zibai', 'Illuga', 'Linnea', 'Jahoda'];
+  const HEX = ['Lohen', 'Nicole', 'Prune', 'Varka', 'Durin', 'Albedo', 'Fischl', 'Klee', 'Mona', 'Razor', 'Sucrose', 'Venti'];
+  // Who stays on the field: the user's choice, or the first character who is built for it.
+  const FIELD_LATE = ['Raiden Shogun', 'Xilonen', 'Sangonomiya Kokomi', 'Yumemizuki Mizuki', 'Dehya', 'Amber'];
+  function fieldOf() {
+    const ms = filled(), on = m => { const r = GR.get(charOf(m).name); return !!(r && r.on); };
+    return ms.find(m => m.id === S.field) || ms.find(m => on(m) && !FIELD_LATE.includes(charOf(m).name)) || ms.find(on) || ms[0] || null;
+  }
+  // What the team's elements and characters make possible. Used by the rotation table.
+  function teamX() {
+    const n = teamEls(), names = filled().map(m => GR.key(charOf(m).name)), has = l => l.some(x => names.includes(x)), e = (p, q) => !!(n[p] && n[q]);
+    const sc = e('Cryo', 'Electro') && has(GR.STELLAR.sc), ss = !sc && e('Cryo', 'Anemo') && has(GR.STELLAR.ss);
+    const lc = e('Hydro', 'Electro') && has(GR.LUNAR.lc), lb = e('Hydro', 'Dendro') && has(GR.LUNAR.lb), lz = e('Hydro', 'Geo') && has(GR.LUNAR.lz);
+    return { n, els: Object.keys(n).length, size: names.length, sc, ss, lc, lb, lz, st: sc || ss, no: !(sc || ss), nosc: !sc, noss: !ss, nolz: !lz, lunar: lc || lb || lz, nolunar: !(lc || lb || lz), moon: names.filter(y => MOON.includes(y)).length, names, hex: names.filter(y => HEX.includes(y)).length > 1,
+      sup: e('Cryo', 'Electro'), dark: !!(n.Hydro || n.Cryo), light: !(n.Hydro || n.Cryo) };
+  }
+  // A number, or a value read from a talent's table: [slot, text in the line, multiplier].
+  const talV = (m, c, v) => Array.isArray(v) ? num(v[2], 1) * D.talentNum(c.talents.find(t => t.slot === v[0]), new RegExp(v[1], 'i'), effLv(m, c, v[0])) : num(v);
+  // Bonuses from a character's own talents and passives.
+  function talFx(m, c) {
+    const r = GR.get(c.name); if (!r || !r.fx) return [];
+    return (typeof r.fx === 'function' ? r.fx(teamX()) : r.fx).map(([k, v, when], j) => {
+      const e = { k, v: talV(m, c, v), when: when || '', id: `t-${j}`, tag: 'T' };
+      if (k.startsWith('conv:')) Object.assign(e, { k: 'conv', from: k.slice(5), own: true });
+      if (k.startsWith('shred:')) Object.assign(e, { k: 'shred', el: k.slice(6) });
+      return e;
+    }).filter(e => e.v);
+  }
   function autoFx(m, c) {
     const list = []; if (!c) return list;
     (c.cons || []).slice(0, clamp(Math.round(num(m.con)), 0, 6)).forEach((k, i) => D.readEffects(k.desc).forEach((e, j) => list.push({ ...e, id: `c${i + 1}-${j}`, tag: `C${i + 1}` })));
     const w = WP[m.w.id];
     if (w && w.type === c.weapon && w.passive) D.readEffects(w.passive.text(clamp(Math.round(num(m.w.r, 1)), 1, 5))).forEach((e, j) => list.push({ ...e, id: `w-${j}`, tag: `R${clamp(Math.round(num(m.w.r, 1)), 1, 5)}` }));
-    list.push(...set4Fx(m, c));
+    list.push(...set4Fx(m, c), ...talFx(m, c));
     list.forEach(e => { const u = m.fx && m.fx[e.id]; e.on = u === undefined ? !e.rare : !!u; });
     return list;
   }
-  const FXN = { atkP: 'ATK', hpP: 'Max HP', defP: 'DEF', cr: 'CRIT Rate', cd: 'CRIT DMG', er: 'Energy Recharge', all: 'DMG', allEle: 'Elemental DMG', na: 'Normal Attack DMG', ca: 'Charged Attack DMG', plunge: 'Plunging Attack DMG', skill: 'Elemental Skill DMG', burst: 'Elemental Burst DMG', cca: 'Charged Attack CRIT Rate' };
+  const FXN = { atkP: 'ATK', hpP: 'Max HP', defP: 'DEF', cr: 'CRIT Rate', cd: 'CRIT DMG', er: 'Energy Recharge', all: 'DMG', allEle: 'Elemental DMG', na: 'Normal Attack DMG', ca: 'Charged Attack DMG', plunge: 'Plunging Attack DMG', skill: 'Elemental Skill DMG', burst: 'Elemental Burst DMG', cca: 'Charged Attack CRIT Rate',
+    stel: 'Stellar reaction DMG', sc: 'Stellar-Conduct DMG', ss: 'Stellar Swirl DMG', lun: 'Lunar reaction DMG', lc: 'Lunar-Charged DMG', lb: 'Lunar-Bloom DMG', lz: 'Lunar-Crystallize DMG', stcr: 'Stellar reaction CRIT Rate' };
   const fxLabel = (e, c) => e.k === 'shred' ? `Enemy ${/Elemental/.test(e.el) ? 'Elemental' : e.el} RES −${fmt1(e.v)}%`
-    : e.k === 'conv' ? (e.from === 'erb' ? `Elemental Burst DMG + ${fmt1(e.v * 100)}% of Energy Recharge (up to ${fmt1(e.cap * 100)}%)` : e.from === 'hp' ? `ATK + ${fmt1(e.v * 100)}% of Max HP` : `ATK + ${fmt1(e.v * 100)}% of Energy Recharge above 100% (up to ${fmt1(e.cap * 100)}%)`)
+    : e.k === 'conv' ? (e.from === 'erb' ? `Elemental Burst DMG + ${fmt1(e.v * 100)}% of Energy Recharge (up to ${fmt1(e.cap * 100)}%)` : e.from === 'def' ? `ATK + ${fmt1(e.v * 100)}% of DEF` : e.from === 'hp' ? `ATK + ${fmt1(e.v * 100)}% of Max HP` : `ATK + ${fmt1(e.v * 100)}% of Energy Recharge above 100% (up to ${fmt1(e.cap * 100)}%)`)
     : e.k === 'em' ? `Elemental Mastery +${fmt(e.v)}` : `${FXN[e.k] || `${e.k === 'ele' ? c.el : e.k} DMG`} +${fmt1(e.v * 100)}%`;
   // 4-piece set effects, written out by hand from the game's text: set wording is too varied to read automatically.
   // They assume you use the set as intended. "when" is shown next to each one so it can be switched off if it doesn't apply.
@@ -220,10 +285,10 @@
     'Bloodstained Chivalry': () => [P4('ca', 0.5, 'after defeating an enemy', true)],
     'Crimson Witch of Flames': () => [P4('Pyro', 0.075, 'one stack, after a skill')],
     'Desert Pavilion Chronicle': () => ['na', 'ca', 'plunge'].map(k => P4(k, 0.4, 'after a Charged Attack')),
-    'Disenchantment in Deep Shadow': (c, x) => x.n.Cryo && x.n.Electro ? [P4('cr', 0.16, 'against enemies with Superconduct')] : [],
+    'Disenchantment in Deep Shadow': (c, x) => x.n.Cryo && x.n.Electro ? [P4('cr', 0.16, 'against enemies with Superconduct'), P4('sc', 0.4)] : [],
     'Emblem of Severed Fate': () => [{ k: 'conv', from: 'erb', v: 0.25, cap: 0.75, when: '' }],
     'Empyrean Sojourn': () => [P4('skill', 0.25), P4('burst', 0.25)],
-    'Epochal Advent': c => c.el === 'Cryo' ? [P4('cr', 0.2, 'on Cryo damage')] : [],
+    'Epochal Advent': c => c.el === 'Cryo' ? [P4('cr', 0.2, 'on Cryo damage'), P4('stcr', 0.2, 'on top')] : [],
     'Finale of the Deep Galleries': () => [P4('na', 0.6, 'at 0 Energy'), P4('burst', 0.6, 'at 0 Energy')],
     'Fragment of Harmonic Whimsy': () => [P4('all', 0.54, 'three stacks, from Bond of Life changes')],
     'Gilded Dreams': (c, x) => { const same = Math.min(3, (x.n[c.el] || 1) - 1), diff = Math.min(3, x.size - (x.n[c.el] || 1)); return [same ? P4('atkP', 0.14 * same, 'after a reaction') : null, diff ? P4('em', 50 * diff, 'after a reaction') : null].filter(Boolean); },
@@ -234,13 +299,14 @@
     Lavawalker: (c, x) => x.n.Pyro ? [P4('all', 0.35, 'against enemies affected by Pyro')] : [],
     "Long Night's Oath": () => [P4('plunge', 0.75, 'five stacks')],
     'Marechaussee Hunter': () => [P4('cr', 0.36, 'three stacks, when HP changes')],
-    "Night of the Sky's Unveiling": () => [P4('cr', 0.15, 'after Lunar reactions')],
+    "Night of the Sky's Unveiling": () => { const x = teamX(); return x.lunar ? [P4('cr', x.moon > 1 ? 0.3 : 0.15, 'after Lunar reactions')] : []; },
     'Nighttime Whispers in the Echoing Woods': () => [P4('Geo', 0.2, 'after a skill')],
     "Nymph's Dream": () => [P4('atkP', 0.25, 'three stacks'), P4('Hydro', 0.15, 'three stacks')],
     'Obsidian Codex': () => [P4('cr', 0.4, 'in Nightsoul\'s Blessing')],
     'Pale Flame': () => [P4('atkP', 0.18, 'two stacks'), P4('Physical', 0.25, 'two stacks')],
     'Retracing Bolide': () => [P4('na', 0.4, 'while shielded'), P4('ca', 0.4, 'while shielded')],
-    'Scarlet Proof': () => [P4('cr', 0.16, 'after Stellar Swirl')],
+    'Scarlet Proof': () => teamX().ss ? [P4('cr', 0.16, 'after Stellar Swirl'), P4('ss', 0.4, 'after Stellar Swirl')] : [],
+    'Heart of the Furnace': () => teamX().st ? [P4('atkP', 0.12, 'after a Stellar reaction')] : [],
     "Shimenawa's Reminiscence": () => ['na', 'ca', 'plunge'].map(k => P4(k, 0.5, 'after a skill')),
     Thundersoother: (c, x) => x.n.Electro ? [P4('all', 0.35, 'against enemies affected by Electro')] : [],
     'Unfinished Reverie': (c, x) => x.n.Dendro && x.n.Pyro ? [P4('all', 0.5, 'near a burning enemy')] : [],
@@ -255,7 +321,7 @@
   const has4 = (m, name) => { const a = setById(m.a.s1); return !!a && a.name === name && (m.a.mode === '4' || m.a.s1 === m.a.s2); };
   function set4Fx(m, c) {
     const a = setById(m.a.s1); if (!a || !SET4[a.name] || !has4(m, a.name)) return [];
-    const n = teamEls(), ms = filled(), f = ms.find(x => x.id === S.field) || ms[0];
+    const n = teamEls(), ms = filled(), f = fieldOf();
     return SET4[a.name](c, { n, size: ms.length, off: !!f && f.id !== m.id }).map((e, j) => ({ ...e, id: `s-${j}`, tag: 'S', src: a.four }));
   }
   // Characters whose skill or burst turns their own normal attacks elemental ("... that cannot be overridden").
@@ -298,16 +364,24 @@
     const st = {
       lvl: l, el: c.el, atk: baseAtk * (1 + acc.atkP) + acc.atk, hp: cs.hp * (1 + acc.hpP) + acc.hp, def: cs.def * (1 + acc.defP) + acc.def,
       em: acc.em, cr: acc.cr, cd: acc.cd, er: acc.er, heal: acc.heal, dmg: Object.fromEntries(ELS.map(e => [e, acc[e]])), all: acc.all,
-      cat: { na: acc.na, ca: acc.ca, plunge: acc.plunge, skill: acc.skill, burst: acc.burst }, ccr: { ca: acc.cca }
+      cat: { na: acc.na, ca: acc.ca, plunge: acc.plunge, skill: acc.skill, burst: acc.burst }, ccr: { ca: acc.cca },
+      // Lunar, Stellar and bloom reactions: DMG bonus, extra CRIT and flat DMG by reaction. geoF is flat DMG on Geo hits.
+      rxd: Object.fromEntries(Object.entries(RXB).map(([t, [k, all]]) => [t, (acc[k] || 0) + (acc[all] || 0)])),
+      rcr: { 'Stellar-Conduct': acc.stcr || 0, 'Stellar Swirl': acc.stcr || 0, 'Lunar-Bloom': acc.lbcr || 0 }, rcd: { 'Lunar-Bloom': acc.lbcd || 0 },
+      rfl: { 'Lunar-Bloom': acc.lbF || 0, 'Lunar-Crystallize': acc.lzF || 0, Bloom: acc.blF || 0, Hyperbloom: acc.blF || 0, Burgeon: acc.blF || 0 }, geoF: acc.geoF || 0
     };
     // conversions use the finished stats: ATK from Max HP (Staff of Homa), ATK from Energy Recharge (Engulfing Lightning)
-    convs.forEach(e => { if (e.from === 'hp') st.atk += e.v * st.hp; else if (e.from === 'erb') st.cat.burst += Math.min(e.cap, e.v * st.er); else if (e.from === 'er') st.atk += baseAtk * Math.min(e.cap, e.v * Math.max(0, st.er - 1)); });
+    convs.forEach(e => { if (e.from === 'hp') st.atk += e.own ? Math.min(e.v * st.hp, 4 * baseAtk) : e.v * st.hp; else if (e.from === 'def') st.atk += e.v * st.def; else if (e.from === 'erb') st.cat.burst += Math.min(e.cap, e.v * st.er); else if (e.from === 'er') st.atk += baseAtk * Math.min(e.cap, e.v * Math.max(0, st.er - 1)); });
     return { st, base: { hp: cs.hp, atk: baseAtk, def: cs.def, catk: cs.atk }, ws, cs, w };
   }
   function hitScale(h) {
     if (h.src) {
       const m = S.team.find(x => x.id === h.c), c = charOf(m), f = c && findEntry(c, h.src);
-      if (f) { const lv = effLv(m, c, f.t.slot); return { sc: D.entryScale(f.t, f.e, lv), f, lv }; }
+      if (f) {
+        const lv = effLv(m, c, f.t.slot), sc = D.entryScale(f.t, f.e, lv);
+        sc.atk += num(h.xa); sc.hp += num(h.xh); sc.def += num(h.xd); sc.em += num(h.xe);
+        return { sc, f, lv };
+      }
     }
     return { sc: { atk: h.atk, hp: h.hp, def: h.def, em: h.em }, f: null };
   }
@@ -316,13 +390,14 @@
   const filled = () => S.team.filter(m => charOf(m));
   function defEl() {
     const n = {}; filled().forEach(m => { const e = charOf(m).el; if (['Pyro', 'Hydro', 'Electro', 'Cryo'].includes(e)) n[e] = (n[e] || 0) + 1; });
-    const f = filled().find(m => m.id === S.field) || filled()[0], fe = f ? charOf(f).el : '';
+    const f = fieldOf(), fe = f ? charOf(f).el : '';
     return Object.keys(n).sort((a, b) => n[b] - n[a] || (b === fe) - (a === fe))[0] || 'Pyro';
   }
   // Who in the team provides this buff, if anyone: the character themself, or whoever wears the set or holds the weapon.
   function qbBy(d) {
     const ms = filled();
     if (d.who) return ms.find(m => m.aid === d.who) || null;
+    if (d.find) return d.find(ms) || null;
     if (d.set) return ms.find(m => has4(m, d.set) && (d.id !== 'vv' || charOf(m).el === 'Anemo')) || null;
     if (d.wep) return ms.find(m => WP[m.w.id] && WP[m.w.id].name.replace(/["“”]/g, '') === d.wep) || null;
     return null;
@@ -330,7 +405,7 @@
   // Team buffs are on by themselves when someone in the team provides them. A tick or untick by the user wins.
   function qbState(d) {
     const u = S.qb[d.id], q = u || {}, by = qbBy(d), ms = filled();
-    const main = ms.find(m => m.id === S.field) || ms[0];
+    const main = fieldOf();
     const to = ms.some(m => m.id === q.to) ? q.to : main ? main.id : '';
     const dflt = d.el && d.el.includes(defEl()) ? defEl() : d.el ? d.el[0] : '';
     const el = d.el && d.el.includes(q.el) ? q.el : dflt;
@@ -346,16 +421,23 @@
     const pass = () => { const st = {}; S.team.forEach(m => { st[m.id] = memberStats(m, R, extra[m.id]); }); return st; };
     const applyQB = (d, ctx) => {
       const q = qbState(d), r = d.fx(q, ctx) || {};
-      if (r.shred) { for (const e in r.shred) shred[e] = (shred[e] || 0) + r.shred[e]; info[d.id] = Object.entries(r.shred).length === ELS.length ? `−${r.shred.Pyro}% RES to all` : Object.entries(r.shred).map(([e, v]) => `−${v}% ${e} RES`).join(', '); return; }
+      let res = '';
+      if (r.shred) {
+        const l = Object.entries(r.shred).filter(([, v]) => v), by = {}; delete r.shred;
+        l.forEach(([e, v]) => { shred[e] = (shred[e] || 0) + v; (by[v] || (by[v] = [])).push(e); });
+        res = l.length === ELS.length ? `−${l[0][1]}% RES to all` : Object.entries(by).map(([v, es]) => `−${fmt1(+v)}% ${es.join(' and ')} RES`).join(', ');
+      }
+      for (const k in r) if (!r[k]) delete r[k];
+      if (!Object.keys(r).length) { if (res) info[d.id] = res; return; }
       const targets = d.party ? filled().filter(m => !(d.notSelf && ctx && ctx.m.id === m.id)).map(m => m.id) : (q.to ? [q.to] : []);
       targets.forEach(t => addX(t, r));
       const [k, v] = Object.entries(r)[0] || [];
-      const val = k ? (D.FLAT.has(k) ? `+${fmt(v)} ${k === 'em' ? 'EM' : k.toUpperCase()}` : `+${fmt1(v * 100)}% ${k === 'all' ? 'DMG' : k === 'atkP' ? 'ATK' : k + ' DMG'}`) : '';
-      info[d.id] = val + (d.party ? (d.notSelf ? ' to the others' : ' to the team') : targets[0] ? ` to ${memberName(targets[0])}` : '');
+      const val = k ? (D.FLAT.has(k) ? `+${fmt(v)} ${k === 'em' ? 'EM' : k.toUpperCase()}` : /F$/.test(k) ? `+${fmt(v)} flat DMG` : `+${fmt1(v * 100)}% ${FXN[k] || (ELS.includes(k) ? Object.keys(r).filter(e => ELS.includes(e) && r[e] === v).join(' and ') : k) + ' DMG'}`) : '';
+      info[d.id] = val + (d.party ? (d.notSelf ? ' to the others' : ' to the team') : targets[0] ? ` to ${memberName(targets[0])}` : '') + (res ? `, ${res}` : '');
     };
     active.filter(d => !d.who || d.id === 'zl').forEach(d => applyQB(d, null));
     const p1 = pass();
-    active.filter(d => d.who && d.id !== 'zl').forEach(d => { const m = present[d.who]; if (p1[m.id]) applyQB(d, { m, c: charOf(m), ms: p1[m.id], all: p1 }); });
+    active.filter(d => d.who && d.id !== 'zl').forEach(d => { const m = present[d.who]; if (p1[m.id]) applyQB(d, { m, c: charOf(m), ms: p1[m.id], all: p1, n: R.n }); });
     const stats = pass();
     const team = S.team.map(m => ({ id: m.id, st: stats[m.id] && stats[m.id].st })).filter(x => x.st);
     // Enemy RES decreases read from constellations and weapon passives
@@ -386,7 +468,7 @@
   }
   async function go(i) {
     if (i < 0 || i >= hist.length) return;
-    hi = i; S = JSON.parse(hist[hi]); save(); await ensureAll(); render();
+    hi = i; S = JSON.parse(hist[hi]); rotSig = ''; save(); await ensureAll(); await render(); undoBtns();
   }
   function undoBtns() { document.querySelectorAll('[data-undo]').forEach(b => { b.disabled = hi <= 0; }); document.querySelectorAll('[data-redo]').forEach(b => { b.disabled = hi >= hist.length - 1; }); }
   function say(t) { const m = $('#msg'); if (m) m.textContent = t; const d = $('#toast'); if (d) { d.textContent = t; d.hidden = !t; clearTimeout(msgT); msgT = setTimeout(() => { d.hidden = true; }, 5000); } }
@@ -515,7 +597,7 @@
     renderMainAtk();
   }
   // The one thing about how you play that the estimate can't guess: who stays on the field.
-  const mainOf = () => { const ms = filled(); return ms.find(m => m.id === S.field) || ms[0] || null; };
+  const mainOf = () => fieldOf();
   function renderMainAtk() {
     const b = $('#mainatk'); if (!b) return;
     const ms = filled(), f = mainOf();
@@ -533,8 +615,11 @@
     if (els.has('Pyro') && els.has('Hydro')) rx.push('Vaporize');
     if (els.has('Pyro') && els.has('Cryo')) rx.push('Melt');
     if (els.has('Electro') && els.has('Dendro')) rx.push('Aggravate', 'Spread');
+    const used = [...new Set(S.hits.filter(h => h.kind === 'talent' && h.rx !== 'none' && num(h.n) > 0).map(h => h.rx[0].toUpperCase() + h.rx.slice(1)))];
+    S.hits.forEach(h => { if (h.kind !== 'talent' && num(h.n) > 0) { const t = h.type.replace(/ \(.*/, ''); if (!used.includes(t)) used.push(t); } });
+    if (used.length) it.push(['Reactions', used.join(', ')]);
     const need = rx.length && !S.hits.some(h => h.kind === 'talent' && h.rx !== 'none');
-    return (it.length ? `<h2 class="rh">Team buffs counted</h2><ul class="cntd">${it.map(([a, b]) => `<li><span>${esc(a)}</span><b>${esc(b)}</b></li>`).join('')}</ul>` : '')
+    return (it.length ? `<h2 class="rh">Counted for you</h2><ul class="cntd">${it.map(([a, b]) => `<li><span>${esc(a)}</span><b>${esc(b)}</b></li>`).join('')}</ul>` : '')
       + (need ? `<p class="note">${esc(rx.join(' and '))} ${rx.length > 1 ? "aren't" : "isn't"} counted yet, so your real damage may be higher. <button type="button" class="link" data-a="addrx">Choose which hits react</button></p>` : '');
   }
 
@@ -559,10 +644,10 @@
   function fxBoxHTML(m, c, kind) {
     const arr = autoFx(m, c).filter(e => e.tag[0] === kind);
     if (!arr.length) return '';
-    const head = kind === 'C' ? 'From constellations' : kind === 'R' ? 'From the weapon' : 'From the artifact set';
-    return `<div class="f fxbox"><span>${head}</span><div class="fxl">${arr.map(e => `<label class="fxr" title="${esc(e.src || '')}"><input type="checkbox" data-o="mf_${m.id}" data-k="${e.id}"${e.on ? ' checked' : ''}><b>${kind === 'S' ? 'Set' : e.tag}</b><span>${esc(fxLabel(e, c))}${e.when ? ` <small>${esc(e.when)}</small>` : ''}${e.rare ? ' <small>rarely active, so off to start</small>' : ''}</span></label>`).join('')}</div></div>`;
+    const head = kind === 'C' ? 'From constellations' : kind === 'R' ? 'From the weapon' : kind === 'T' ? 'From their talents' : 'From the artifact set';
+    return `<div class="f fxbox"><span>${head}</span><div class="fxl">${arr.map(e => `<label class="fxr" title="${esc(e.src || '')}"><input type="checkbox" data-o="mf_${m.id}" data-k="${e.id}"${e.on ? ' checked' : ''}><b>${kind === 'S' ? 'Set' : kind === 'T' ? 'Talent' : e.tag}</b><span>${esc(fxLabel(e, c))}${e.when ? ` <small>${esc(e.when)}</small>` : ''}${e.rare ? ' <small>rarely active, so off to start</small>' : ''}</span></label>`).join('')}</div></div>`;
   }
-  const fxAll = (m, c) => fxBoxHTML(m, c, 'C') + fxBoxHTML(m, c, 'R') + fxBoxHTML(m, c, 'S') || '<p class="note">No bonuses from constellations, weapon or set to list for this build.</p>';
+  const fxAll = (m, c) => fxBoxHTML(m, c, 'T') + fxBoxHTML(m, c, 'C') + fxBoxHTML(m, c, 'R') + fxBoxHTML(m, c, 'S') || '<p class="note">No bonuses from talents, constellations, weapon or set to list for this build.</p>';
   const fxSig = (m, c) => m.id + '|' + autoFx(m, c).map(e => e.id + fxLabel(e, c)).join(',');
   // Levels in plain words. 80/90 in the game's shorthand is "Level 80"; 80/80 is the same level before ascending.
   function lvName(v) {
@@ -700,7 +785,7 @@
     const elc = h.kind === 'trans' ? (h.type === 'Swirl' ? h.sel : (C.TRANS[h.type] || {}).el || 'Anemo') : h.kind === 'lsi' ? (C.LSI[h.type] || {}).el || 'Electro' : h.el;
     const rxs = h.kind === 'talent' ? C.rxOpts(h.el) : [];
     const rxCell = rxs.length > 1
-      ? `<label class="rrx"><span class="vh">Reaction</span><select id="${o}-rx" data-o="${o}" data-k="rx" data-r>${rxs.map(([v, l]) => `<option value="${v}"${v === h.rx ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`
+      ? `<label class="rrx"><span class="vh">Reaction</span><select id="${o}-rx" data-o="${o}" data-k="rx" data-r>${rxs.map(([v, l]) => `<option value="${v}"${v === h.rx ? ' selected' : ''}>${esc(l)}${v === h.rx && v !== 'none' && num(h.rxs, 1) < 1 ? `, ${Math.round(h.rxs * 100)}% of hits` : ''}</option>`).join('')}</select></label>`
       : `<span class="rrx none">${esc(h.kind === 'trans' ? (h.type === 'Swirl' ? `${h.sel} Swirl` : h.type) : h.kind === 'talent' ? 'No reaction' : h.type)}</span>`;
     const main = `<div class="rmain">
         ${mc && h.kind !== 'lsi' ? `<span class="pic sm r${mc.rank}">${img(mc.icon, '')}</span>` : '<span class="pic sm empty"></span>'}
@@ -1300,10 +1385,23 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     await ensure(m);
     const c = charOf(m);
     if (c) {
-      const fiveCrit = L.weapons.find(w => w.type === c.weapon && w.rank === 4 && w.sp === 'cr') || L.weapons.find(w => w.type === c.weapon && w.rank === 4) || L.weapons.find(w => w.type === c.weapon);
-      if (fiveCrit) { m.w.id = fiveCrit.id; await ensure(m); }
-      m.a.sands = { hp: 'hpP', def: 'defP', em: 'em' }[scaleOf(c)] || 'atkP'; // the stat their talents use
+      // A usual build to start from: main stats and set from the rotation table, and a 4★ weapon with the stat they want.
+      const r = GR.get(c.name) || {}, [sands, goblet, circlet] = String(r.b || '').split(',');
+      const four = L.weapons.filter(w => w.type === c.weapon && w.rank === 4), want = sands === 'er' ? 'er' : circlet === 'em' ? 'em' : 'cr';
+      const w = four.find(x => /The Catch/.test(x.name) && want === 'er') || four.find(x => x.sp === want) || four.find(x => x.sp === 'cr') || four[0] || L.weapons.find(x => x.type === c.weapon);
+      if (w) { m.w.id = w.id; await ensure(m); }
+      m.a.sands = sands || { hp: 'hpP', def: 'defP', em: 'em' }[scaleOf(c)] || 'atkP'; // the stat their talents use
+      if (goblet) m.a.goblet = goblet;
+      if (circlet) m.a.circlet = circlet;
+      const set = L.sets.find(s => s.name === r.set); if (set) { m.a.s1 = set.id; m.a.mode = '4'; }
       m.inf = infuses(c);
+      // CRIT Rate above 100% is wasted, so start with whichever circlet does more damage.
+      if (m.a.circlet === 'cr') {
+        const val = k => { m.a.circlet = k; const s = memberStats(m, reso()); return s ? Math.min(1, s.st.cr) * s.st.cd : 0; };
+        m.a.circlet = val('cd') > val('cr') ? 'cd' : 'cr';
+        const s = memberStats(m, reso()), alt = s && s.st.cr > 1 && (four.find(x => x.sp === 'cd') || four.find(x => x.sp === 'atkP'));
+        if (alt) { m.w.id = alt.id; await ensure(m); }
+      }
     }
     if (S.rot === 'custom' && c) say(`${c.name} has no hits in your own rotation yet. Add some under Advanced, or switch it to Worked out for me.`);
     else if (removed) say(`Removed ${removed} rotation rows from the previous character. Undo brings them back.`);
@@ -1390,7 +1488,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     catch (e) { if (ta) { ta.value = t; ta.focus(); ta.select(); } say('Press Ctrl+C (or Cmd+C) to copy the selected text.'); }
   }
 
-  // ---------- rotation helpers and rough estimate ----------
+  // ---------- rotation helpers and estimate ----------
   // Element a talent hit deals, with the character's elemental infusion switch applied.
   const effEl = (m, e) => m && m.inf && e.el === 'Physical' && ['na', 'ca', 'plunge'].includes(e.cat) && charOf(m) ? charOf(m).el : e.el;
   function entryHit(m, f, n) {
@@ -1400,57 +1498,102 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     return h;
   }
   const COMBO = { WEAPON_SWORD_ONE_HAND: 2.4, WEAPON_CLAYMORE: 3.2, WEAPON_POLE: 2.7, WEAPON_BOW: 2.6, WEAPON_CATALYST: 2.1 };
-  const REP = /Continuous|DoT|Tick|Pulse|Wave|Rain|Pyronado|Coordinated|Arrow|Thunder|Lightning|Barrage|Summon|Turret|Attack DMG|Field|Ripple|Bolt|Orb|Missile|Spirit|Bubble|Cyclone|Storm|Totem|Shot|Strike|Blade/i;
-  const ALT = /Low HP|Hold|Charge Level|Charged|Fully|Enhanced|Plunge|Mid-air|Lv\. [23]|Level [23]|C\d\b/i;
-  const ONCE = /Press|Tap|Initial|Explosion|Final|^Skill DMG|Burst DMG|Slash|Hit DMG|Cast|Thrust|Lunge|Shockwave|Swing/i;
-  // Builds a rough rotation: one burst each, skills on cooldown, about one hit per second
-  // for lasting effects, and normal-attack combos for the on-field character in the time left.
+  const PHEC = ['Pyro', 'Hydro', 'Electro', 'Cryo'], XK = { atk: 'xa', hp: 'xh', def: 'xd', em: 'xe' };
+  // The talent entries a rotation label points at. "N3" is hits 1 to 3 of the combo.
+  function entriesOf(c, label) {
+    const i = label.indexOf(':'), t = c.talents.find(x => x.slot === label.slice(0, i)), want = label.slice(i + 1); if (!t) return [];
+    const nk = want.match(/^N(\d)$/), l = t.entries.map(e => ({ t, e, l: GR.norm(e.label) }));
+    if (nk) return l.filter(x => { const k = x.l.match(/^(\d)-Hit(?: |$)/); return k && +k[1] <= +nk[1] && !/Plunge/i.test(x.l); });
+    const f = l.find(x => x.l === want); return f ? [f] : [];
+  }
+  // Which side of Vaporize or Melt reacts. Usually Pyro, unless the character on the field is a Hydro or Cryo attacker built for it.
+  function ampFor(el, x, fieldEl, strong) {
+    const side = o => x.n[o] && fieldEl === o && strong;
+    if (el === 'Pyro') return x.n.Hydro ? (side('Hydro') ? '' : 'vaporize') : x.n.Cryo ? (side('Cryo') ? '' : 'melt') : '';
+    if (el === 'Hydro') return x.n.Pyro && side('Hydro') ? 'vaporize' : '';
+    if (el === 'Cryo') return x.n.Pyro && !x.n.Hydro && side('Cryo') ? 'melt' : '';
+    if (el === 'Electro') return x.n.Dendro ? 'aggravate' : '';
+    if (el === 'Dendro') return x.n.Electro ? 'spread' : '';
+    return '';
+  }
+  // Builds the rotation from the table in rotations.js, scaled to the rotation length. Everyone lands their skills and
+  // bursts, the character on the field attacks in the time that's left, and hits react when the team has the elements.
   function estimateHits() {
-    const T = Math.max(5, num(S.time, 20)), ms = filled(); if (!ms.length) return [];
-    const field = ms.find(m => m.id === S.field) || ms[0];
-    const hits = []; let castTime = 0;
-    ms.forEach(m => {
-      const c = charOf(m);
-      ['sk', 'bu'].forEach(slot => {
-        const t = c.talents.find(x => x.slot === slot); if (!t || !t.entries.length) return;
-        const lv = effLv(m, c, slot);
-        const cd = D.talentNum(t, /^(Press |Tap )?CD$/i, lv) || D.talentNum(t, /CD/i, lv) || (slot === 'bu' ? 15 : 10);
-        const dur = D.talentNum(t, /^Duration$/i, lv) || D.talentNum(t, /Duration/i, lv);
-        const casts = slot === 'bu' ? 1 : Math.max(1, Math.floor(T / Math.max(cd, 1)));
-        castTime += slot === 'bu' ? 1.5 : casts * 0.5;
-        let base = t.entries.filter(e => !ALT.test(e.label));
-        const press = base.filter(e => /Press|Tap/i.test(e.label));
-        if (press.length) base = press.concat(base.filter(e => !press.includes(e) && REP.test(e.label) && !/Explosion/i.test(e.label)));
-        (base.length ? base : t.entries.slice(0, 1)).forEach(e => {
-          const rep = dur > 0 && !ONCE.test(e.label) && (REP.test(e.label) || slot === 'sk');
-          hits.push(entryHit(m, { t, e }, rep ? Math.max(1, Math.round(Math.min(T, dur * casts))) : casts));
-        });
+    const T = Math.max(5, num(S.time, 20)), k = T / 20, ms = filled(); if (!ms.length) return [];
+    const field = fieldOf(), x = teamX(), hits = [], fr = GR.get(charOf(field).name) || {};
+    const strong = [].concat(fr.all || [], fr.on || []).some(h => h[2] && h[2].v >= 0.9);
+    // Base DMG of Lunar and Stellar reactions: +14% from the characters who convert them, +7% from Columbina.
+    const conv = x.st || Object.entries(GR.LUNAR).some(([t, l]) => x[t] && l.some(y => y !== 'Columbina' && x.names.includes(y)));
+    const bb = (conv ? 14 : 0) + (x.lunar && x.names.includes('Columbina') ? 7 : 0);
+    const push = (m, [label, n, o = {}], mul) => {
+      if (o.when && !x[o.when]) return;
+      if (o.sh) n /= [x.lc, x.lb, x.lz].filter(Boolean).length || 1; // one effect at a time, so mixed teams split them
+      if (o.c) for (const c in o.c) if (m.con >= +c) n = o.c[c];
+      n = Math.round(n * mul * k * 10) / 10; if (!(n > 0)) return;
+      // "+Name" is an extra hit from a passive, which has no line in a talent table
+      const own = label[0] === '+' ? m : null, who = own && o.field ? field : m, c = charOf(who);
+      (own ? [null] : entriesOf(c, label)).forEach(f => {
+        const h = f ? entryHit(m, f, n) : Object.assign(HIT('talent', who.id), { name: label.slice(1), el: c.el, cat: 'other', n, atk: 0, [o.stat || 'atk']: o.pct });
+        if (o.el && h.kind === 'talent') h.el = o.el;
+        if (o.cat) h.cat = o.cat;
+        if (o.lu) { h.kind = 'lsd'; h.type = o.lu; h.el = C.LSD[o.lu].el; }
+        if (o.bm) h.bm = 100 * talV(m, c, o.bm);
+        if (o.bonus) h.bonus = o.bonus; if (o.rxb) h.rxb = o.rxb;
+        if (o.add) h[XK[o.add[0]]] = Array.isArray(o.add[1]) ? 100 * talV(m, c, o.add[1]) : o.add[1];
+        if (h.kind === 'lsd') { h.bb = bb; if (h.type === 'Stellar-Conduct') h.rec = 8; }
+        else if (o.v) {
+          const rx = ampFor(h.el, x, charOf(field).el, strong);
+          if (rx) { h.rx = rx; h.rxs = o.v * ((rx === 'aggravate' || rx === 'spread') && x.n.Hydro ? 0.5 : 1); }
+        }
+        hits.push(h);
       });
+    };
+    const ft = m => { const r = GR.get(charOf(m).name); return r && r.ft != null ? r.ft : 2; };
+    const left = Math.max(0, 20 - ms.filter(m => m !== field).reduce((s, m) => s + ft(m), 0));
+    ms.forEach(m => {
+      const r = GR.get(charOf(m).name) || { all: [] };
+      (r.all || []).forEach(h => push(m, h, 1));
+      if (m !== field) (r.off || []).forEach(h => push(m, h, 1));
+      else if (r.on) r.on.forEach(h => push(m, h, clamp(left / (r.need || 13), 0, 1)));
+      else {
+        const na = charOf(m).talents.find(t => t.slot === 'na'), combos = Math.floor(Math.max(0, left - ft(m)) / (COMBO[charOf(m).weapon] || 2.5));
+        if (na && combos > 0) push(m, ['na:N9', combos], 1);
+      }
     });
-    const c = charOf(field), na = c.talents.find(x => x.slot === 'na');
-    if (na) {
-      const combos = Math.max(0, Math.floor((T - castTime) / (COMBO[c.weapon] || 2.5)));
-      if (combos > 0) na.entries.filter(e => e.cat === 'na' && /\d-Hit/.test(e.label)).forEach(e => hits.push(entryHit(field, { t: na, e }, combos)));
+    // Reactions that deal their own damage.
+    const n = x.n, by = l => ms.find(m => l.includes(charOf(m).el)), named = t => ms.find(m => (GR.get(charOf(m).name) || {}).tr === t);
+    const trans = (m, type, c, o) => { if (m && c > 0) hits.push(Object.assign(HIT('trans', m.id), { type, name: type, n: Math.round(c * k * 10) / 10 }, o)); };
+    const lsi = (type, c) => { const els = C.LSI[type].els; hits.push(Object.assign(HIT('lsi', ''), { type, n: Math.round(c * k * 10) / 10, bb, co: Object.fromEntries(ms.filter(m => els.includes(charOf(m).el)).map(m => [m.id, { on: true, b: 0 }])) })); };
+    const swirled = defEl();
+    if (PHEC.some(e => n[e])) ms.filter(m => charOf(m).el === 'Anemo').forEach(m => {
+      const r = GR.get(charOf(m).name) || {}, vv = has4(m, 'Viridescent Venerer');
+      if (x.ss && swirled === 'Cryo') { if (!hits.some(h => h.kind === 'lsi')) { lsi('Stellar Swirl (initial)', r.sw || 4); lsi(x.names.includes('Anastasya') ? 'Stellar Swirl (Lv. 2)' : 'Stellar Swirl (Lv. 1)', 5); } }
+      else trans(m, 'Swirl', r.sw || 4, { sel: swirled, name: `${swirled} Swirl`, rxb: vv ? 60 : 0 });
+    });
+    if (n.Dendro && n.Hydro) {
+      const nilou = ms.find(m => charOf(m).name === 'Nilou'), pure = nilou && x.els === 2;
+      if (n.Electro) trans(named('Hyperbloom') || by(['Electro']), 'Hyperbloom', 13);
+      else if (n.Pyro) trans(named('Burgeon') || by(['Pyro']), 'Burgeon', 8);
+      else trans(named('Bloom') || (pure ? ms.find(m => charOf(m).el === 'Dendro') : by(['Dendro'])), 'Bloom', pure ? 16 : 11, { rxb: pure ? 300 : 0 });
     }
-    // Anemo characters swirl a teammate's element with their skill and burst.
-    const swirlEl = defEl(), canSwirl = ms.some(m => ['Pyro', 'Hydro', 'Electro', 'Cryo'].includes(charOf(m).el));
-    if (canSwirl) ms.filter(m => charOf(m).el === 'Anemo').forEach(m => {
-      const c = charOf(m), sk = c.talents.find(x => x.slot === 'sk');
-      const cd = D.talentNum(sk, /^(Press |Tap )?CD$/i, effLv(m, c, 'sk')) || D.talentNum(sk, /CD/i, effLv(m, c, 'sk')) || 10;
-      const vv = activeSets(m).some(s => /Viridescent Venerer/i.test(s.name)) && (m.a.mode === '4' || m.a.s1 === m.a.s2);
-      hits.push(Object.assign(HIT('trans', m.id), { type: 'Swirl', sel: swirlEl, name: `${swirlEl} Swirl`, n: Math.max(1, Math.floor(T / Math.max(cd, 1))) + 2, rxb: vv ? 60 : 0 }));
-    });
+    if (n.Dendro && n.Pyro && !n.Hydro) trans(by(['Dendro']), 'Burning', 40);
+    if (n.Hydro && n.Electro && !n.Dendro) x.lc ? lsi('Lunar-Charged', 8) : trans(by(['Electro']), 'Electro-Charged', 8);
+    if (n.Pyro && n.Electro && !n.Hydro && !n.Dendro) trans(by(['Electro']), 'Overloaded', 6);
+    if (n.Cryo && n.Electro && !x.sc) trans(by(['Electro']), 'Superconduct', 4);
+    if (x.lz) lsi('Lunar-Crystallize', 6);
+    const seen = {};
+    hits.forEach(h => { const q = hkey(h); seen[q] = (seen[q] || 0) + 1; if (seen[q] > 1) h.dup = seen[q]; });
     return hits;
   }
   // Key of a row in the estimated rotation, so your count and reaction changes survive rebuilds.
-  const hkey = h => `${h.c}|${h.src || h.kind + h.type}`;
+  const hkey = h => `${h.c}|${h.src || (h.kind + h.type + (S.rot === 'auto' && h.kind !== 'trans' ? h.name : '')).replace(/[^\w.-]/g, '')}${h.dup ? '.' + h.dup : ''}`;
   const hid = k => 'a' + [...k].reduce((a, ch) => (Math.imul(a, 31) + ch.charCodeAt(0)) >>> 0, 7).toString(36);
   function autoHits() {
     return estimateHits().map(h => {
       const k = hkey(h), o = S.ov[k] || {};
       h.id = hid(k);
       if (o.n != null) h.n = o.n;
-      if (o.rx && h.kind === 'talent' && C.rxOpts(h.el).some(x => x[0] === o.rx)) h.rx = o.rx;
+      if (o.rx && h.kind === 'talent' && C.rxOpts(h.el).some(x => x[0] === o.rx)) { h.rx = o.rx; h.rxs = 1; }
       return h;
     });
   }
@@ -1459,7 +1602,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
   function syncAuto() {
     if (S.rot !== 'auto') return false;
     const hits = autoHits();
-    const sig = hits.map(h => `${h.id}:${h.n}:${h.rx}:${h.el}:${h.sel}`).join(',');
+    const sig = hits.map(h => `${h.id}:${h.n}:${h.rx}:${h.rxs}:${h.el}:${h.sel}`).join(',');
     S.hits = hits;
     if (sig === rotSig) return false;
     rotSig = sig; return true;
@@ -1792,7 +1935,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
       S.sel = i; save(); location.hash = '#calc'; return;
     }
     if (a === 'resetmv') { const m = S.team[S.sel]; m.a.mv = {}; renderBuild(); update(); commit(); say('Main stats now use 5★ +20 values.'); return; }
-    if (a === 'detach') { const h = S.hits.find(x => x.id === id), s = h && hitScale(h); if (!h) return; Object.assign(h, s.sc, { src: '', name: h.name || (s.f ? s.f.e.label : '') }); renderHits(); update(); commit(); return; }
+    if (a === 'detach') { const h = S.hits.find(x => x.id === id), s = h && hitScale(h); if (!h) return; Object.assign(h, s.sc, { src: '', xa: 0, xh: 0, xd: 0, xe: 0, name: h.name || (s.f ? s.f.e.label : '') }); renderHits(); update(); commit(); return; }
     if (['del', 'dup', 'up', 'down'].includes(a)) {
       const i = S.hits.findIndex(h => h.id === id); if (i < 0) return;
       if (a === 'del') S.hits.splice(i, 1);
@@ -2137,15 +2280,32 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
       return;
     }
     await ensureAll();
-    hist = [JSON.stringify(S)]; hi = 0;
     setLoad(0.9);
     await render();
+    // The starting point for Undo, taken once the rotation has been worked out.
+    hist = [JSON.stringify(S)]; hi = 0; undoBtns();
     save();
     LD.ready = true;
     if (LD.skip) { hideLoader(); return; }
     await opening;
     await revealCharacter();
   }
-  window.gdps = { state: () => S, computeAll, memberStats, CH, WP, list: () => L, effLv };
+  // Computes a team without touching the one on screen, for checking results: await gdps.quick(['Hu Tao', 'Yelan']).
+  async function quick(names, o = {}) {
+    const keep = S, sig = rotSig, sum = new Set(summoned);
+    try {
+      S = norm({ team: [] });
+      for (let i = 0; i < names.length; i++) {
+        const c = L.chars.find(x => x.name === names[i] || GR.key(x.name) === names[i]); if (!c) throw new Error('No character called ' + names[i]);
+        await setChar(i, c.id); const m = S.team[i]; if (o.q) m.a.q = o.q; if (o.con) m.con = o.con; if (o.r) m.w.r = o.r; if (o.con4 && c.rank === 4) m.con = o.con4;
+      }
+      if (o.field) S.field = S.team[names.indexOf(o.field)].id;
+      S.hits = autoHits();
+      const A = computeAll(), per = {};
+      A.rows.forEach(x => { for (const id in x.r.per) { const n = memberName(id); per[n] = (per[n] || 0) + x.r.per[id] * cnt(x.h) / S.time; } });
+      return { dps: Math.round(A.tot / S.time), per: Object.fromEntries(Object.entries(per).map(([k, v]) => [k, Math.round(v)])), info: A.info, stats: Object.fromEntries(S.team.filter(m => A.stats[m.id]).map(m => [charOf(m).name, A.stats[m.id].st])), rows: A.rows.map(x => [charOf(S.team.find(m => m.id === x.h.c)) ? charOf(S.team.find(m => m.id === x.h.c)).name : 'team', x.s.f ? x.s.f.e.label : x.h.type, x.h.n, x.h.rx + (x.h.rxs < 1 ? Math.round(x.h.rxs * 100) : ''), Math.round(x.r.avg)]) };
+    } finally { S = keep; rotSig = sig; summoned.clear(); sum.forEach(x => summoned.add(x)); }
+  }
+  window.gdps = { state: () => S, computeAll, memberStats, CH, WP, list: () => L, effLv, quick };
   start();
 })();
