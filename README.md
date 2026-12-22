@@ -6,7 +6,7 @@ Built with Claude Code: I set the direction and the design, reviewed every versi
 
 ## Features
 
-- **Calculator:** tap a slot, pick a character and you have a DPS number. Each character arrives with a suitable 4★ weapon and great artifacts; set their level, talents, constellation, weapon and artifacts to match your game and the number follows. Rotation, team buffs and enemy settings are filled in for you and folded away under Advanced.
+- **Calculator:** tap a slot, pick a character and you have a DPS number. Each character arrives with a suitable 4★ weapon and great artifacts; set their level, talents, constellation, weapon and artifacts to match your game and the number follows. Rotation, team buffs and enemy settings are filled in for you and folded away under Advanced. The slots always start empty, and one button brings back your last team.
 - **Constellations and weapon passives count:** the calculator reads the text of your unlocked constellations and your weapon's passive at its refinement, and applies the plain bonuses it finds (ATK, HP, DEF, CRIT, Elemental Mastery, DMG Bonus by element or attack type, enemy RES decreases, ATK from Max HP or Energy Recharge). Each one can be switched off under More options.
 - **Artifact set effects count:** 4-piece effects for the wearer are applied from a hand-written table, with the condition shown next to each one.
 - **A rotation worked out for you:** you only say who stays on the field most. Counts and reactions can be changed hit by hit.

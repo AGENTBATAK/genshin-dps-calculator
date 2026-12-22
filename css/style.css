@@ -751,6 +751,8 @@ body.in-maint{overflow:hidden}
 #unclear:disabled{display:none}
 @media(max-width:700px){
   .party-h{flex-wrap:nowrap}
+  .app.none .party-h{flex-wrap:wrap}
+  .app.none .party-h>div{flex:1 0 100%}
   .party-h>button{flex:none;padding:0 14px;min-height:40px;font-size:14px}
   .build .cons{display:grid;grid-template-columns:repeat(7,minmax(0,40px));justify-content:space-between;gap:4px}
   .build .cons button{width:100%;height:auto;aspect-ratio:1}

@@ -1,6 +1,7 @@
 {
-  "version": "2.3.0",
+  "version": "2.3.1",
   "notes": [
+    "the team slots now always start empty, and your last team is one tap away",
     "DPS rechecked against a combat simulator, so most teams now read higher",
     "about 60 more weapon passives count, and new characters start with better builds",
     "a live 3D meadow on the landing page"

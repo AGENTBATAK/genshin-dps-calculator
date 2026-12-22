@@ -11,7 +11,7 @@
   const pct = x => (Number.isFinite(x) ? x * 100 : 0).toLocaleString(undefined, { maximumFractionDigits: 1 }) + '%';
   const ELV = e => `var(--${String(e || 'physical').toLowerCase()})`;
   const ELS = C.ELS, CEL = ELS.slice(0, 7);
-  const STATE_KEY = 'gdps:state:v2';
+  const STATE_KEY = 'gdps:state:v2', LAST_KEY = 'gdps:last:v1'; // the team on screen, and the one from the visit before
   const STATN = { atk: 'ATK', hp: 'Max HP', def: 'DEF', em: 'EM' };
   const CATS = [['na', 'Normal Attack'], ['ca', 'Charged Attack'], ['plunge', 'Plunging Attack'], ['skill', 'Elemental Skill'], ['burst', 'Elemental Burst'], ['other', 'Other']];
   const KINDS = [['talent', 'Talent hit'], ['trans', 'Transformative reaction'], ['lsd', 'Lunar or Stellar hit'], ['lsi', 'Lunar or Stellar reaction (team)']];
@@ -541,7 +541,7 @@
     return `
 <div class="app" id="app">
 <section class="party" aria-labelledby="h-party">
-  <div class="party-h"><div><h1 id="h-party"></h1><p id="p-party"></p></div><button type="button" class="sec" id="clear">Clear team</button><button type="button" class="sec" id="unclear" data-undo>Undo</button></div>
+  <div class="party-h"><div><h1 id="h-party"></h1><p id="p-party"></p></div><button type="button" class="sec" id="clear">Clear team</button><button type="button" class="sec" id="unclear" data-undo>Undo</button><button type="button" class="sec" id="lastteam" hidden>Bring back my last team</button></div>
   <div class="lineup" id="slots"></div>
 </section>
 <aside class="results" id="results" aria-label="Results">
@@ -612,7 +612,8 @@
     app.classList.toggle('none', !any);
     ['results', 'build', 'adv', 'clear', 'savebox'].forEach(id => { const e = document.getElementById(id); if (e) e.hidden = !any; });
     const dk = $('.dock'); if (dk) dk.hidden = !any;
-    $('#unclear').hidden = any;
+    $('#unclear').hidden = any || hi < 1;
+    $('#lastteam').hidden = any || hi > 0 || !lastTeam();
     $('#h-party').textContent = any ? 'Your team' : 'Build your team';
     $('#p-party').textContent = any ? 'Tap a character to set their level, weapon and artifacts.' : 'Tap a slot to add a character. One is enough to get a number.';
     renderMainAtk();
@@ -1295,7 +1296,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     const ms = filled(); if (!ms.length) { box.hidden = true; return; }
     syncAuto();
     const A = computeAll(), time = Math.max(0.1, num(S.time, 20));
-    box.innerHTML = `<div class="yt"><div class="yt-t"><h2>Your team</h2><p class="hint">Saved in this browser. The DPS updates as soon as you change anything.</p></div>
+    box.innerHTML = `<div class="yt"><div class="yt-t"><h2>Your team</h2><p class="hint">The DPS updates as soon as you change anything.</p></div>
       <div class="yt-ics">${ms.map(m => { const c = charOf(m); return `<span class="pic r${c.rank}" title="${esc(c.name)}">${img(c.icon, c.name)}</span>`; }).join('')}</div>
       <p class="yt-dps"><b id="ytdps">0</b><small>team DPS</small></p>
       <a class="btn pri" href="#calc">Continue</a></div>`;
@@ -1749,6 +1750,8 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
   }
 
   // Earlier versions started everyone with a sample team. If that's still what's saved, untouched, start empty instead.
+  // The calculator always opens with empty slots. The team from the visit before is kept aside, one tap away.
+  function lastTeam() { try { const s = norm(JSON.parse(localStorage.getItem(LAST_KEY) || 'null')); return s && s.team.some(m => m.aid) ? s : null; } catch (e) { return null; } }
   function isOldSample(s) {
     const ids = ['10000023', '10000032', '10000025', '10000043'];
     return s.team.every((m, i) => m.aid === ids[i] && m.lv === '90/90' && m.con === 0 && m.w.r === 1 && m.a.q === 'mid' && m.t.na === 9 && m.t.sk === 9 && m.t.bu === 9)
@@ -2026,6 +2029,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
       const s = norm(d); if (!s) { say("That build text is missing its team."); return; }
       S = s; await ensureAll(); commit(); await render(); say('Build loaded. Undo goes back.'); return;
     }
+    if (b.id === 'lastteam') { const s = lastTeam(); if (!s) return; S = s; await ensureAll(); renderCalcParts(); commit(); say('Your last team is back.'); return; }
     if (b.id === 'clear') { S = BLANK(); commit(); await render(); say('Team cleared.'); return; }
   });
   document.addEventListener('keydown', e => {
@@ -2308,10 +2312,11 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     const vb = $('#vbox'); if (vb) { vb.addEventListener('close', () => { $('#vframe').innerHTML = ''; }); vb.addEventListener('click', e => { if (e.target === vb) closeVideo(); }); }
     setLoad(0.08, 'Loading characters');
     const opening = intro();
-    let s = null;
-    try { s = norm(JSON.parse(localStorage.getItem(STATE_KEY) || 'null')); } catch (e) { /* no saved build */ }
-    if (s && isOldSample(s)) s = null;
-    S = s || BLANK();
+    try {
+      const s = norm(JSON.parse(localStorage.getItem(STATE_KEY) || 'null'));
+      if (s && s.team.some(m => m.aid) && !isOldSample(s)) localStorage.setItem(LAST_KEY, JSON.stringify(s));
+    } catch (e) { /* no saved build */ }
+    S = BLANK();
     view = 'calc';
     await onRoute();
     try {
