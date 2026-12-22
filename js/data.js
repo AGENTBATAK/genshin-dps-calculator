@@ -238,7 +238,7 @@
       id: String(a.id), name: charName(a), rank: a.rank, el: ELMAP[a.element], weapon: a.weaponType, wname: WTYPE[a.weaponType] || '',
       icon: ASSET + a.icon + '.png', region: a.region, release: a.release, special: a.specialProp
     })).sort((x, y) => (y.release || 0) - (x.release || 0) || x.name.localeCompare(y.name));
-    const weapons = Object.values(wp.items).map(w => ({ id: String(w.id), name: clean(w.name), rank: w.rank, type: w.type, tname: WTYPE[w.type] || '', sp: PROP[w.specialProp] || null, icon: ASSET + w.icon + '.png' }))
+    const weapons = Object.values(wp.items).filter(w => +w.id < 100000).map(w => ({ id: String(w.id), name: clean(w.name), rank: w.rank, type: w.type, tname: WTYPE[w.type] || '', sp: PROP[w.specialProp] || null, icon: ASSET + w.icon + '.png' }))
       .sort((x, y) => y.rank - x.rank || x.name.localeCompare(y.name));
     const sets = Object.values(rq.items).map(s => {
       const af = Object.values(s.affixList || {}).map(clean);

@@ -1,12 +1,12 @@
 # Genshin DPS Calculator
 
-A free, unofficial Genshin Impact damage and DPS calculator with every character, weapon and artifact set, a live 3D intro, and official trailers. It's plain HTML, CSS and JavaScript, with no build step and no server code.
+A free, unofficial Genshin Impact damage and DPS calculator with every character, weapon and artifact set, a live 3D landing page and intro, and official trailers. It's plain HTML, CSS and JavaScript, with no build step and no server code.
 
 Built with Claude Code: I set the direction and the design, reviewed every version and tested the numbers, and the AI wrote the code. Every prompt I gave, and what each one changed, is in the [prompt log](PROMPTS.md). How it was built and the main design decisions are at the end of this file.
 
 ## Features
 
-- **Calculator:** tap a slot, pick a character and you have a DPS number. Each character arrives with a suitable weapon and good artifacts; set their level, talents, constellation, weapon and artifacts to match your game and the number follows. Rotation, team buffs and enemy settings are filled in for you and folded away under Advanced.
+- **Calculator:** tap a slot, pick a character and you have a DPS number. Each character arrives with a suitable 4★ weapon and great artifacts; set their level, talents, constellation, weapon and artifacts to match your game and the number follows. Rotation, team buffs and enemy settings are filled in for you and folded away under Advanced.
 - **Constellations and weapon passives count:** the calculator reads the text of your unlocked constellations and your weapon's passive at its refinement, and applies the plain bonuses it finds (ATK, HP, DEF, CRIT, Elemental Mastery, DMG Bonus by element or attack type, enemy RES decreases, ATK from Max HP or Energy Recharge). Each one can be switched off under More options.
 - **Artifact set effects count:** 4-piece effects for the wearer are applied from a hand-written table, with the condition shown next to each one.
 - **A rotation worked out for you:** you only say who stays on the field most. Counts and reactions can be changed hit by hit.
@@ -17,8 +17,9 @@ Built with Claude Code: I set the direction and the design, reviewed every versi
 - **Characters:** every playable character with base stats at every level, talent multipliers for every talent level, passives and constellations. Each page opens with the character's official trailer or demo playing muted as the header intro (111 characters), with a button to watch it with sound; the few launch characters without a wide official video show their splash art.
 - **Weapons:** a page for every weapon with its wish art, stats at every level, passive at R1–R5 with the bonuses the calculator applies, ascension materials and Mora per phase, refinement costs, who can wield it, its story, and one-click equip.
 - **Artifacts:** every set with its 2-piece and 4-piece effects.
+- **3D landing page:** a meadow at dusk under a great tree, with grass and leaves moving in the wind, glowing flowers and fireflies in the featured character's element colour, light shafts, drifting petals and bloom. It's all generated in code with three.js, with no models or textures to download. It draws only while it's on screen, lowers its own detail on slow devices, and holds still for anyone who prefers reduced motion.
 - **3D loading intro:** a gold celestial globe, an astrolabe ring of the seven official element emblems, the chosen element's star chart, and a dive into its light where a random 5★ character is revealed. Built with three.js; a 2D version runs where WebGL isn't available, and it's skipped for anyone who prefers reduced motion.
-- **Official trailers:** the landing page plays the latest version trailer muted in the background and has a gallery of official trailers, all embedded from the official Genshin Impact YouTube channel.
+- **Official trailers:** the landing page has a gallery of official trailers, and plays the latest version trailer behind the headline where the 3D scene isn't available, all embedded from the official Genshin Impact YouTube channel.
 - **Endgame guides:** Spiral Abyss and Stygian Onslaught videos in the footer, with links to the newest guides on YouTube.
 - **Admin page:** change videos and guides, start or end maintenance and announce versions from `admin.html` (see below).
 
@@ -37,6 +38,8 @@ Character, weapon and artifact data and images load live from [Project Amber](ht
 | `js/rotations.js` | The 20-second rotation, usual set and main stats of every character |
 | `js/data.js` | Loads and parses data from Project Amber, computes stats from growth curves, and reads effects out of constellation and passive text |
 | `js/app.js` | Views, state, saving, share links, videos, maintenance and update checks |
+| `js/weapons.js` | Weapon passives that need more than their text to read, and each character's default 4★ weapon |
+| `js/home3d.js` | The 3D meadow behind the landing page |
 | `js/intro3d.js` | The 3D loading intro (three.js, loaded from a CDN) |
 | `PROMPTS.md` | Every prompt used to build the site, and what each one changed |
 
@@ -94,7 +97,7 @@ The token can change any file in the repository, not just `site.json`, so treat 
 
 ## Updating the videos by hand
 
-You can also edit `site.json` directly. `videos.hero` is the trailer behind the landing page, `videos.gallery` the trailer gallery, `videos.characters` maps each character's name to the video that plays as their page intro, and `endgame` holds the footer guide sections. Use videos from the [official channel](https://www.youtube.com/@GenshinImpact/videos) for trailers and intros.
+You can also edit `site.json` directly. `videos.hero` is the trailer shown on the landing page when 3D isn't available, `videos.gallery` the trailer gallery, `videos.characters` maps each character's name to the video that plays as their page intro, and `endgame` holds the footer guide sections. Use videos from the [official channel](https://www.youtube.com/@GenshinImpact/videos) for trailers and intros.
 
 The character list came from the official channel's Character Demo, Character Teaser and Snezhnaya Trailers playlists, and every entry was checked with YouTube's oEmbed (uploader and title). Background videos fade in only after YouTube reports they're playing, so a blocked or slow video never covers the art underneath. Videos are embedded with YouTube's privacy-enhanced player (`youtube-nocookie.com`) and are never downloaded or re-hosted.
 
@@ -146,18 +149,18 @@ This took the most rounds.
 
 ## Design decisions
 
-- **Constellations and refinements have to matter.** At first, going from C0 to C6 or R1 to R5 barely changed the numbers, because only base stats were counted. Rather than hand-code hundreds of effects, the calculator reads each constellation and weapon passive and applies the bonuses it can read with confidence, each with its own switch. Xiangling on her own with The Catch now goes from 3,471 DPS at C0 R1 to 5,435 at C6 R5.
+- **Constellations and refinements have to matter.** At first, going from C0 to C6 or R1 to R5 barely changed the numbers, because only base stats were counted. Rather than hand-code hundreds of effects, the calculator reads each constellation and weapon passive and applies the bonuses it can read with confidence, each with its own switch. Xiangling on her own with The Catch now goes from 4,329 DPS at C0 R1 to 6,780 at C6 R5.
 - **Ask only what the player knows.** People know their level, weapon and artifacts, not buff uptimes or hit counts. The calculator asks for the first three and works out the rest, then lists the team buffs it counted so nothing is hidden. Reactions the team can set off are counted automatically, and the results list which ones.
 - **The intro shouldn't look like gambling.** A slot reel looked flashy but read as a gacha slot machine, the wrong message for a tool meant to help players. It became a celestial globe and star chart, which fits Genshin's constellations. A frame-rate check showed the earlier jank was the motion design, not performance, so the intro is now one continuous eased shot.
 - **Embed, don't re-host.** Trailers are official videos embedded from YouTube's privacy-enhanced player, and every video was checked against the official Genshin Impact channel. No HoYoverse video is copied onto this site.
 - **An admin page without a server.** The site is static and free to host, so there's no login backend. The admin page edits one file, `site.json`, and commits it through GitHub's API with a fine-grained token limited to this repository. The token stays in the browser and is only sent to GitHub.
 - **A real rotation for every character.** The first version guessed hit counts from talent names and came out far too low. All 138 characters now have their own 20-second rotation in `js/rotations.js`, checked against the live talent data, with the reactions and passives that drive their damage.
-- **Check the math.** Damage follows the game's formula, and results were compared against hand calculations and 439 published team figures. The known gaps are listed below.
+- **Check the math.** Damage follows the game's formula, and results were compared against hand calculations and hundreds of teams from the gcsim simulator. The known gaps are listed below.
 
 ## Honest notes
 
 - The damage formulas were checked against hand calculations and the game's numbers for a few characters and weapons, but there are no automated tests yet.
 - Reading bonuses out of constellation and passive text is a heuristic. It skips anything it can't read with confidence, and assumes effects are active with full stacks.
-- Rotations are estimates of normal play. Against 439 team figures on [GI-Rec](https://senjeyb.github.io/gi-rec/en/best-teams/), set up as closely as possible, the calculator's median result is 65% of the published number. For the 89 teams with the newest Snezhnaya characters it is 45%, because their hit timings are my least certain estimates. Use it to compare builds and teams, not as an exact in-game number.
-- 4-piece set effects assume you use the set as intended, usually with full stacks. The main damage passives count, but some smaller extra hits and reaction-only set bonuses don't.
+- Rotations are estimates. They were tuned on 306 teams from [gcsim](https://gcsim.app/), then checked on 130 teams that weren't used for tuning, with the same builds copied in: the median result is 94% of the simulated DPS, and half of the teams land between 82% and 106%. gcsim has little on the newest Snezhnaya characters, so their hit timings are my least certain estimates. Use it to compare builds and teams, not as an exact in-game number.
+- 4-piece set effects assume you use the set as intended, usually with full stacks. The main damage passives count, but some smaller extra hits don't.
 - The site depends on Project Amber for game data; if that site is down, the calculator can't load characters.

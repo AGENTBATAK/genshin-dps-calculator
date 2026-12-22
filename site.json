@@ -1,9 +1,9 @@
 {
-  "version": "2.2.0",
+  "version": "2.3.0",
   "notes": [
-    "reworked DPS, with its own rotation for every character",
-    "reactions such as Vaporize and Hyperbloom count by themselves",
-    "more team buffs and character passives count"
+    "DPS rechecked against a combat simulator, so most teams now read higher",
+    "about 60 more weapon passives count, and new characters start with better builds",
+    "a live 3D meadow on the landing page"
   ],
   "maintenance": {
     "on": false,

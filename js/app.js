@@ -24,7 +24,7 @@
   // ---------- state ----------
   const MEMBER = i => ({
     id: 'm' + i, aid: '', lv: '90/90', t: { na: 9, sk: 9, bu: 9 }, con: 0, inf: false, w: { id: '', lv: '90/90', r: 1 },
-    a: { s1: '', s2: '', mode: '4', sands: 'atkP', goblet: 'ele', circlet: 'cr', q: 'mid', sub: { cr: 20, cd: 40, atkP: 10, atk: 30, hpP: 5, hp: 250, defP: 5, def: 20, em: 40, er: 10 }, mv: {} },
+    a: { s1: '', s2: '', mode: '4', sands: 'atkP', goblet: 'ele', circlet: 'cr', q: 'high', sub: { cr: 20, cd: 40, atkP: 10, atk: 30, hpP: 5, hp: 250, defP: 5, def: 20, em: 40, er: 10 }, mv: {} },
     b: Object.fromEntries(BUFF_KEYS.map(k => [k[0], 0])),
     fx: {}   // effects read from constellation and weapon text that the user switched on or off
   });
@@ -241,12 +241,14 @@
     return ms.find(m => m.id === S.field) || ms.find(m => on(m) && !FIELD_LATE.includes(charOf(m).name)) || ms.find(on) || ms[0] || null;
   }
   // What the team's elements and characters make possible. Used by the rotation table.
+  // Whose attacks set off Ororon's extra hits.
+  const NATLAN = ['Mualani', 'Kinich', 'Kachina', 'Xilonen', 'Chasca', 'Citlali', 'Mavuika', 'Ifa', 'Iansan', 'Varesa'];
   function teamX() {
     const n = teamEls(), names = filled().map(m => GR.key(charOf(m).name)), has = l => l.some(x => names.includes(x)), e = (p, q) => !!(n[p] && n[q]);
     const sc = e('Cryo', 'Electro') && has(GR.STELLAR.sc), ss = !sc && e('Cryo', 'Anemo') && has(GR.STELLAR.ss);
     const lc = e('Hydro', 'Electro') && has(GR.LUNAR.lc), lb = e('Hydro', 'Dendro') && has(GR.LUNAR.lb), lz = e('Hydro', 'Geo') && has(GR.LUNAR.lz);
     return { n, els: Object.keys(n).length, size: names.length, sc, ss, lc, lb, lz, st: sc || ss, no: !(sc || ss), nosc: !sc, noss: !ss, nolz: !lz, lunar: lc || lb || lz, nolunar: !(lc || lb || lz), moon: names.filter(y => MOON.includes(y)).length, names, hex: names.filter(y => HEX.includes(y)).length > 1,
-      sup: e('Cryo', 'Electro'), dark: !!(n.Hydro || n.Cryo), light: !(n.Hydro || n.Cryo) };
+      elec: names.length > 1 && ['Pyro', 'Hydro', 'Cryo', 'Dendro', 'Anemo'].some(e => n[e]), hsense: !!n.Hydro || has(NATLAN), sup: e('Cryo', 'Electro'), dark: !!(n.Hydro || n.Cryo), light: !(n.Hydro || n.Cryo) };
   }
   // A number, or a value read from a talent's table: [slot, text in the line, multiplier].
   const talV = (m, c, v) => Array.isArray(v) ? num(v[2], 1) * D.talentNum(c.talents.find(t => t.slot === v[0]), new RegExp(v[1], 'i'), effLv(m, c, v[0])) : num(v);
@@ -260,11 +262,30 @@
       return e;
     }).filter(e => e.v);
   }
+  // Weapon passives: from the hand-written table when the weapon is in it, otherwise read from the text.
+  const refine = m => clamp(Math.round(num(m.w.r, 1)), 1, 5);
+  const own = (f, c) => typeof f === 'function' ? f(teamX(), c) : f;
+  function weaponFx(m, w, c) {
+    const text = w.passive.text(refine(m)), g = GW[w.name];
+    if (!g) return D.readEffects(text);
+    return (own(g.fx, c) || []).map(([k, n, mul, when]) => {
+      const e = { k, v: GW.num(text, n) * mul, when: when || '', src: text };
+      return k.startsWith('conv:') ? Object.assign(e, { k: 'conv', from: k.slice(5) }) : e;
+    }).filter(e => e.v);
+  }
+  // Reaction bonuses from 4-piece sets, in percent.
+  function setRx(m, rx) {
+    const amp = rx === 'vaporize' || rx === 'melt', tr = String(rx).toLowerCase();
+    if (has4(m, 'Crimson Witch of Flames')) return amp ? 15 : /overload|burning|burgeon/.test(tr) ? 40 : 0;
+    if (has4(m, 'Thundering Fury')) return tr === 'aggravate' ? 20 : /overload|electro-charged|superconduct|hyperbloom/.test(tr) ? 40 : 0;
+    if (has4(m, 'Flower of Paradise Lost')) return /bloom|burgeon/.test(tr) ? 80 : 0;
+    return 0;
+  }
   function autoFx(m, c) {
     const list = []; if (!c) return list;
     (c.cons || []).slice(0, clamp(Math.round(num(m.con)), 0, 6)).forEach((k, i) => D.readEffects(k.desc).forEach((e, j) => list.push({ ...e, id: `c${i + 1}-${j}`, tag: `C${i + 1}` })));
     const w = WP[m.w.id];
-    if (w && w.type === c.weapon && w.passive) D.readEffects(w.passive.text(clamp(Math.round(num(m.w.r, 1)), 1, 5))).forEach((e, j) => list.push({ ...e, id: `w-${j}`, tag: `R${clamp(Math.round(num(m.w.r, 1)), 1, 5)}` }));
+    if (w && w.type === c.weapon && w.passive) weaponFx(m, w, c).forEach((e, j) => list.push({ ...e, id: `w-${j}`, tag: `R${refine(m)}` }));
     list.push(...set4Fx(m, c), ...talFx(m, c));
     list.forEach(e => { const u = m.fx && m.fx[e.id]; e.on = u === undefined ? !e.rare : !!u; });
     return list;
@@ -272,8 +293,8 @@
   const FXN = { atkP: 'ATK', hpP: 'Max HP', defP: 'DEF', cr: 'CRIT Rate', cd: 'CRIT DMG', er: 'Energy Recharge', all: 'DMG', allEle: 'Elemental DMG', na: 'Normal Attack DMG', ca: 'Charged Attack DMG', plunge: 'Plunging Attack DMG', skill: 'Elemental Skill DMG', burst: 'Elemental Burst DMG', cca: 'Charged Attack CRIT Rate',
     stel: 'Stellar reaction DMG', sc: 'Stellar-Conduct DMG', ss: 'Stellar Swirl DMG', lun: 'Lunar reaction DMG', lc: 'Lunar-Charged DMG', lb: 'Lunar-Bloom DMG', lz: 'Lunar-Crystallize DMG', stcr: 'Stellar reaction CRIT Rate' };
   const fxLabel = (e, c) => e.k === 'shred' ? `Enemy ${/Elemental/.test(e.el) ? 'Elemental' : e.el} RES −${fmt1(e.v)}%`
-    : e.k === 'conv' ? (e.from === 'erb' ? `Elemental Burst DMG + ${fmt1(e.v * 100)}% of Energy Recharge (up to ${fmt1(e.cap * 100)}%)` : e.from === 'def' ? `ATK + ${fmt1(e.v * 100)}% of DEF` : e.from === 'hp' ? `ATK + ${fmt1(e.v * 100)}% of Max HP` : `ATK + ${fmt1(e.v * 100)}% of Energy Recharge above 100% (up to ${fmt1(e.cap * 100)}%)`)
-    : e.k === 'em' ? `Elemental Mastery +${fmt(e.v)}` : `${FXN[e.k] || `${e.k === 'ele' ? c.el : e.k} DMG`} +${fmt1(e.v * 100)}%`;
+    : e.k === 'conv' ? (e.from === 'erb' ? `Elemental Burst DMG + ${fmt1(e.v * 100)}% of Energy Recharge (up to ${fmt1(e.cap * 100)}%)` : e.from === 'em' ? `ATK + ${fmt1(e.v * 100)}% of Elemental Mastery` : e.from === 'def' ? `ATK + ${fmt1(e.v * 100)}% of DEF` : e.from === 'hp' ? `ATK + ${fmt1(e.v * 100)}% of Max HP` : `ATK + ${fmt1(e.v * 100)}% of Energy Recharge above 100% (up to ${fmt1(e.cap * 100)}%)`)
+    : e.k === 'em' ? `Elemental Mastery +${fmt(e.v)}` : e.k === 'atk' ? `ATK +${fmt(e.v)}` : `${FXN[e.k] || `${e.k === 'ele' ? c.el : e.k} DMG`} +${fmt1(e.v * 100)}%`;
   // 4-piece set effects, written out by hand from the game's text: set wording is too varied to read automatically.
   // They assume you use the set as intended. "when" is shown next to each one so it can be switched off if it doesn't apply.
   // Effects that buff the whole team are in QB below instead, and reaction-only bonuses are left out.
@@ -300,7 +321,7 @@
     "Long Night's Oath": () => [P4('plunge', 0.75, 'five stacks')],
     'Marechaussee Hunter': () => [P4('cr', 0.36, 'three stacks, when HP changes')],
     "Night of the Sky's Unveiling": () => { const x = teamX(); return x.lunar ? [P4('cr', x.moon > 1 ? 0.3 : 0.15, 'after Lunar reactions')] : []; },
-    'Nighttime Whispers in the Echoing Woods': () => [P4('Geo', 0.2, 'after a skill')],
+    'Nighttime Whispers in the Echoing Woods': () => [P4('Geo', 0.5, 'after a skill, behind a Crystallize shield')],
     "Nymph's Dream": () => [P4('atkP', 0.25, 'three stacks'), P4('Hydro', 0.15, 'three stacks')],
     'Obsidian Codex': () => [P4('cr', 0.4, 'in Nightsoul\'s Blessing')],
     'Pale Flame': () => [P4('atkP', 0.18, 'two stacks'), P4('Physical', 0.25, 'two stacks')],
@@ -371,7 +392,7 @@
       rfl: { 'Lunar-Bloom': acc.lbF || 0, 'Lunar-Crystallize': acc.lzF || 0, Bloom: acc.blF || 0, Hyperbloom: acc.blF || 0, Burgeon: acc.blF || 0 }, geoF: acc.geoF || 0
     };
     // conversions use the finished stats: ATK from Max HP (Staff of Homa), ATK from Energy Recharge (Engulfing Lightning)
-    convs.forEach(e => { if (e.from === 'hp') st.atk += e.own ? Math.min(e.v * st.hp, 4 * baseAtk) : e.v * st.hp; else if (e.from === 'def') st.atk += e.v * st.def; else if (e.from === 'erb') st.cat.burst += Math.min(e.cap, e.v * st.er); else if (e.from === 'er') st.atk += baseAtk * Math.min(e.cap, e.v * Math.max(0, st.er - 1)); });
+    convs.forEach(e => { if (e.from === 'hp') st.atk += e.own ? Math.min(e.v * st.hp, 4 * baseAtk) : e.v * st.hp; else if (e.from === 'em') st.atk += e.v * st.em; else if (e.from === 'def') st.atk += e.v * st.def; else if (e.from === 'erb') st.cat.burst += Math.min(e.cap, e.v * st.er); else if (e.from === 'er') st.atk += baseAtk * Math.min(e.cap, e.v * Math.max(0, st.er - 1)); });
     return { st, base: { hp: cs.hp, atk: baseAtk, def: cs.def, catk: cs.atk }, ws, cs, w };
   }
   function hitScale(h) {
@@ -528,7 +549,7 @@
     <div class="res-n">
       <p class="lab">Team DPS</p>
       <p class="big" id="dps">0</p>
-      <p class="hint">Average damage per second over a <span id="secs">20</span>-second fight</p>
+      <p class="hint">Average damage per second over a <span id="secs">20</span>-second fight. New characters start with Great artifacts, so lower that if yours aren't there yet.</p>
       <p class="cmp" id="cmp"></p>
       <div class="acts"><button type="button" class="pri" id="gosave">Save team</button><button type="button" class="sec" id="share">Copy link</button></div>
     </div>
@@ -1240,7 +1261,7 @@
       : '<div class="slide on skel"></div>';
     return `
 <section class="home-hero">
-  ${quietVideo() ? '' : bgVideo(YT.hero, 'hh-video')}
+  <div class="h3d" id="h3d" aria-hidden="true"></div>
   <div class="hh-txt">
     <h1 aria-label="See how hard your team really hits.">${'See how hard your team really hits.'.split(' ').map((w, i) => `<span class="w" aria-hidden="true" style="--d:${i}">${w}</span>`).join(' ')}</h1>
     <p class="lede">Pick your characters and get a DPS estimate right away. Match their levels, weapons and artifacts to your game, and the number follows.</p>
@@ -1281,13 +1302,27 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     tween($('#ytdps'), A.tot / time);
   }
   let showT = 0, showI = 0;
-  function stopShow() { clearInterval(showT); showT = 0; }
+  function stopShow() { clearInterval(showT); showT = 0; if (window.Home3D) Home3D.stop(); }
+  // The 3D meadow behind the landing page (js/home3d.js). It waits for the intro to finish, and the official trailer takes its place where 3D isn't available.
+  let sceneTry = 0;
+  function startScene(n = 0) {
+    clearTimeout(sceneTry);
+    const box = $('#h3d'); if (!box || view !== 'home') return;
+    if ($('#loader') || (!window.Home3D && n < 40)) { sceneTry = setTimeout(startScene, 200, $('#loader') ? n : n + 1); return; }
+    if (window.Home3D && Home3D.start(box)) { box.parentNode.classList.add('lit'); tintScene(); }
+    else if (!quietVideo()) box.outerHTML = bgVideo(YT.hero, 'hh-video');
+  }
+  function tintScene() {
+    const st = $('#stage'), k = st && st.style.getPropertyValue('--el').match(/--[\w-]+/); if (!window.Home3D || !k) return;
+    const css = getComputedStyle(document.documentElement).getPropertyValue(k[0]).trim(); if (css) Home3D.tint(css);
+  }
   function showSlide(i) {
     const s = [...document.querySelectorAll('#stage .slide')]; if (!s.length) return;
     showI = (i + s.length) % s.length;
     s.forEach((x, k) => { x.classList.toggle('on', k === showI); x.setAttribute('aria-hidden', k !== showI); });
     const st = $('#stage'); if (st) st.style.setProperty('--el', s[showI].style.getPropertyValue('--el'));
     document.querySelectorAll('#stage .sdot').forEach((d, k) => d.classList.toggle('on', k === showI));
+    tintScene();
   }
   // Sections slide in the first time they scroll into view.
   const revealer = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); revealer.unobserve(e.target); } }), { threshold: 0.12 }) : null;
@@ -1371,7 +1406,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     closePicker();
     const m = S.team[i];
     if (kind === 'char') await setChar(i, id);
-    else { m.w.id = id; m.w.r = 1; m.fx = Object.fromEntries(Object.entries(m.fx || {}).filter(([k]) => !k.startsWith('w-'))); await ensure(m); const w = WP[id]; if (w) m.w.lv = w.maxCap < 90 ? `${w.maxCap}/${w.maxCap}` : '90/90'; }
+    else { m.w.id = id; m.w.r = GW.refine(L.weapons.find(w => w.id === id) || { rank: 5 }); m.fx = Object.fromEntries(Object.entries(m.fx || {}).filter(([k]) => !k.startsWith('w-'))); await ensure(m); const w = WP[id]; if (w) m.w.lv = w.maxCap < 90 ? `${w.maxCap}/${w.maxCap}` : '90/90'; }
     renderCalcParts(); commit();
     const t = document.querySelector(kind === 'weapon' ? '.wpick' : `.pcard[data-slot="${i}"]`); if (t) t.focus({ preventScroll: true });
   }
@@ -1388,8 +1423,9 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
       // A usual build to start from: main stats and set from the rotation table, and a 4★ weapon with the stat they want.
       const r = GR.get(c.name) || {}, [sands, goblet, circlet] = String(r.b || '').split(',');
       const four = L.weapons.filter(w => w.type === c.weapon && w.rank === 4), want = sands === 'er' ? 'er' : circlet === 'em' ? 'em' : 'cr';
-      const w = four.find(x => /The Catch/.test(x.name) && want === 'er') || four.find(x => x.sp === want) || four.find(x => x.sp === 'cr') || four[0] || L.weapons.find(x => x.type === c.weapon);
-      if (w) { m.w.id = w.id; await ensure(m); }
+      const w = (want !== 'em' && four.find(x => GW.isPick(x, GW.pick(c)))) || four.find(x => x.sp === want) || four.find(x => x.sp === 'cr') || four[0] || L.weapons.find(x => x.type === c.weapon);
+      if (w) { m.w.id = w.id; m.w.r = GW.refine(w); await ensure(m); }
+      if (c.rank === 4) m.con = 6; // 4★ characters usually end up at C6, and it changes them a lot
       m.a.sands = sands || { hp: 'hpP', def: 'defP', em: 'em' }[scaleOf(c)] || 'atkP'; // the stat their talents use
       if (goblet) m.a.goblet = goblet;
       if (circlet) m.a.circlet = circlet;
@@ -1400,7 +1436,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
         const val = k => { m.a.circlet = k; const s = memberStats(m, reso()); return s ? Math.min(1, s.st.cr) * s.st.cd : 0; };
         m.a.circlet = val('cd') > val('cr') ? 'cd' : 'cr';
         const s = memberStats(m, reso()), alt = s && s.st.cr > 1 && (four.find(x => x.sp === 'cd') || four.find(x => x.sp === 'atkP'));
-        if (alt) { m.w.id = alt.id; await ensure(m); }
+        if (alt) { m.w.id = alt.id; m.w.r = GW.refine(alt); await ensure(m); }
       }
     }
     if (S.rot === 'custom' && c) say(`${c.name} has no hits in your own rotation yet. Add some under Advanced, or switch it to Worked out for me.`);
@@ -1420,7 +1456,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     if (view === 'home') {
       await swap(() => { nav(); v.innerHTML = homeHTML(); });
       document.title = 'Genshin DPS Calculator';
-      startShow(); observeReveals(); fillYourTeam(); return;
+      startScene(); startShow(); observeReveals(); fillYourTeam(); return;
     }
     if (view === 'about') { await swap(() => { nav(); v.innerHTML = aboutHTML(); }); document.title = 'How it works · Genshin DPS Calculator'; return; }
     if (!L) { nav(); v.innerHTML = loadingHTML(); return; }
@@ -1526,6 +1562,8 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     const conv = x.st || Object.entries(GR.LUNAR).some(([t, l]) => x[t] && l.some(y => y !== 'Columbina' && x.names.includes(y)));
     const bb = (conv ? 14 : 0) + (x.lunar && x.names.includes('Columbina') ? 7 : 0);
     const push = (m, [label, n, o = {}], mul) => {
+      if (typeof n === 'function') n = n(x);
+      if (Object.values(o).some(v => typeof v === 'function')) o = Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'function' ? v(x) : v]));
       if (o.when && !x[o.when]) return;
       if (o.sh) n /= [x.lc, x.lb, x.lz].filter(Boolean).length || 1; // one effect at a time, so mixed teams split them
       if (o.c) for (const c in o.c) if (m.con >= +c) n = o.c[c];
@@ -1543,7 +1581,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
         if (h.kind === 'lsd') { h.bb = bb; if (h.type === 'Stellar-Conduct') h.rec = 8; }
         else if (o.v) {
           const rx = ampFor(h.el, x, charOf(field).el, strong);
-          if (rx) { h.rx = rx; h.rxs = o.v * ((rx === 'aggravate' || rx === 'spread') && x.n.Hydro ? 0.5 : 1); }
+          if (rx) { h.rx = rx; const b = setRx(m, rx); if (b) h.rxb = (h.rxb || 0) + b; h.rxs = o.v * ((rx === 'aggravate' || rx === 'spread') && x.n.Hydro ? 0.5 : 1); }
         }
         hits.push(h);
       });
@@ -1560,9 +1598,14 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
         if (na && combos > 0) push(m, ['na:N9', combos], 1);
       }
     });
+    // Weapon passives that deal their own damage.
+    ms.forEach(m => {
+      const w = WP[m.w.id], g = w && w.passive && GW[w.name], h = g && own(g.hit, charOf(m)); if (!h || w.type !== charOf(m).weapon) return;
+      push(m, ['+' + w.name, h[0], { pct: 100 * GW.num(w.passive.text(refine(m)), h[1]), stat: h[2], cat: h[3] || 'other', el: h[3] ? charOf(m).el : 'Physical' }], 1);
+    });
     // Reactions that deal their own damage.
     const n = x.n, by = l => ms.find(m => l.includes(charOf(m).el)), named = t => ms.find(m => (GR.get(charOf(m).name) || {}).tr === t);
-    const trans = (m, type, c, o) => { if (m && c > 0) hits.push(Object.assign(HIT('trans', m.id), { type, name: type, n: Math.round(c * k * 10) / 10 }, o)); };
+    const trans = (m, type, c, o) => { if (m && c > 0) hits.push(Object.assign(HIT('trans', m.id), { type, name: type, n: Math.round(c * k * 10) / 10, rxb: setRx(m, type) }, o)); };
     const lsi = (type, c) => { const els = C.LSI[type].els; hits.push(Object.assign(HIT('lsi', ''), { type, n: Math.round(c * k * 10) / 10, bb, co: Object.fromEntries(ms.filter(m => els.includes(charOf(m).el)).map(m => [m.id, { on: true, b: 0 }])) })); };
     const swirled = defEl();
     if (PHEC.some(e => n[e])) ms.filter(m => charOf(m).el === 'Anemo').forEach(m => {
@@ -1925,7 +1968,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     if (a === 'clearc') { const i = +b.dataset.i, m = S.team[i]; S.hits = S.hits.filter(h => h.c !== m.id); S.hits.forEach(h => { delete h.co[m.id]; }); S.team[i] = MEMBER(i); renderCalcParts(); commit(); say('Slot emptied. Undo brings it back.'); return; }
     if (a === 'equipw') {
       const i = +b.dataset.i, m = S.team[i]; if (!m || !charOf(m)) return;
-      m.w.id = id; m.w.r = 1; m.fx = Object.fromEntries(Object.entries(m.fx || {}).filter(([k]) => !k.startsWith('w-')));
+      m.w.id = id; m.w.r = GW.refine(L.weapons.find(w => w.id === id) || { rank: 5 }); m.fx = Object.fromEntries(Object.entries(m.fx || {}).filter(([k]) => !k.startsWith('w-')));
       await ensure(m); const w = WP[id]; if (w) m.w.lv = w.maxCap < 90 ? `${w.maxCap}/${w.maxCap}` : '90/90';
       S.sel = i; commit(); save(); location.hash = '#calc'; say(`${w ? w.name : 'Weapon'} equipped on ${charOf(m).name}.`); return;
     }
@@ -2299,6 +2342,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
         const c = L.chars.find(x => x.name === names[i] || GR.key(x.name) === names[i]); if (!c) throw new Error('No character called ' + names[i]);
         await setChar(i, c.id); const m = S.team[i]; if (o.q) m.a.q = o.q; if (o.con) m.con = o.con; if (o.r) m.w.r = o.r; if (o.con4 && c.rank === 4) m.con = o.con4;
       }
+      if (o.tune) await o.tune(S.team, L, ensure); // lets a check copy an exact build
       if (o.field) S.field = S.team[names.indexOf(o.field)].id;
       S.hits = autoHits();
       const A = computeAll(), per = {};

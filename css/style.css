@@ -756,3 +756,24 @@ body.in-maint{overflow:hidden}
   .build .cons button{width:100%;height:auto;aspect-ratio:1}
 }
 .pc-add{text-align:center}
+
+/* ---------- the 3D meadow behind the landing hero (js/home3d.js) ---------- */
+.h3d{position:absolute;inset:0 calc(50% - 50vw);z-index:-1;overflow:hidden;pointer-events:none;opacity:0;transition:opacity 1.4s ease;background:#0a1020;
+  -webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent)}
+.h3d.on{opacity:1}
+.h3d-c{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
+.h3d::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,12,26,.62),rgba(8,12,26,.3) 38%,transparent 60%)}
+.home-hero.lit{min-height:min(88vh,840px);padding-bottom:clamp(60px,9vw,120px)}
+.lit .hh-txt h1{text-shadow:0 2px 24px rgba(6,10,24,.75)}
+.lit .hh-txt .lede,.lit .hh-txt .hint{color:#e9e6de;text-shadow:0 1px 10px rgba(6,10,24,.9)}
+/* the character stands in the meadow instead of in a card */
+.lit .stage{background:none;border-color:transparent;box-shadow:none;overflow:visible}
+.lit .stage::before,.lit .slide.on::after{display:none}
+.lit .stage .aura{opacity:.16}
+.lit .float{inset:0 -8%;overflow:hidden;-webkit-mask:linear-gradient(transparent,#000 7%,#000 70%,transparent 97%),linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent);-webkit-mask-composite:source-in;mask:linear-gradient(transparent,#000 7%,#000 70%,transparent 97%) intersect,linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent)}
+.lit .slide figcaption a{color:#f3e3b8;text-shadow:0 1px 8px rgba(6,10,24,.95)}
+.lit .float img{height:112%;filter:drop-shadow(0 10px 26px rgba(4,8,20,.55))}
+@media(max-width:899px){
+  .home-hero.lit{min-height:0}
+  .h3d::after{background:linear-gradient(rgba(8,12,26,.6),rgba(8,12,26,.34) 45%,transparent 62%)}
+}
