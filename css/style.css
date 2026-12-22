@@ -204,7 +204,7 @@ h3.sub{margin:18px 0 0;display:flex;align-items:center;gap:10px}
 .pic.xs{width:28px;height:28px;border-radius:50%}
 .pic.empty{background:rgba(236,229,216,.1)}
 .wpick{justify-content:flex-start;gap:14px;min-height:76px;padding:8px 18px 8px 8px;border-radius:14px;text-align:left}
-.wpick>span:last-child{display:grid}
+.wpick>span:nth-child(2){display:grid}
 .set{display:flex;gap:12px;align-items:flex-start;font-size:14px;padding:10px;border-radius:10px;background:rgba(236,229,216,.04)}
 .set p{display:grid;gap:4px;color:var(--muted)}
 .set b{color:var(--cream)}
@@ -682,3 +682,77 @@ body.in-maint{overflow:hidden}
 .upbar span{flex:1;min-width:200px;font-size:14px}
 @keyframes upin{from{opacity:0;transform:translate(-50%,20px)}}
 @media(prefers-reduced-motion:reduce){.hh-video,.ch-video{display:none}#maint .mt-em{animation:none}}
+
+/* ---------- calculator, simple first ---------- */
+.app.none{grid-template-columns:minmax(0,1fr);grid-template-areas:"party" "main"}
+.app.none .pcard.empty{aspect-ratio:auto;height:clamp(150px,24vw,300px)}
+.party-h{align-items:start}
+.party-h>div{display:grid;gap:6px}
+.party-h p{font-size:16px}
+.main-col{gap:16px;align-content:start}
+#build{scroll-margin-top:84px}
+.bhead{flex-wrap:wrap}
+.bhead .bh-txt{flex:1 1 150px}
+.bhead .bh-art{width:68px;height:68px;border-bottom-right-radius:22px}
+.bhead .acts button{min-height:40px;padding:0 16px;font-size:14px}
+.build .card>.f+.f,.build .card>.f+.ck{margin-top:0}
+.bgrid .card{gap:18px}
+.wpick{width:100%}
+.wpick .wp-go{margin-left:auto;color:var(--gold);font-size:14px;flex:none}
+.qpick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.qpick button{min-height:42px;padding:0 8px;font-size:14px;border-radius:10px;background:var(--field);border-color:var(--line)}
+.qpick button[aria-pressed=true]{background:var(--cream);color:var(--ink);border-color:var(--cream)}
+.fxbox{margin-top:0}
+.more>summary>span{display:grid;gap:1px;padding:8px 0;line-height:1.35}
+.more>summary small{font-weight:500}
+.mainpick{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.mainpick button{min-height:44px;padding:4px 14px 4px 4px;gap:8px;font-size:14px;background:transparent}
+.mainpick .pic{width:36px;height:36px;border-radius:50%}
+.mainpick button[aria-pressed=true]{background:var(--cream);color:var(--ink);border-color:var(--cream)}
+.res-n,.res-w{display:grid;gap:10px;align-content:start}
+.res-in .rh{margin-top:6px;font-size:15.5px}
+.cntd{list-style:none;margin:8px 0 0;padding:0;display:grid;font-size:14px}
+.cntd li{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-bottom:1px solid var(--line)}
+.cntd li span{color:var(--muted)}
+.cntd li b{text-align:right}
+#counted .note{margin-top:10px}
+#counted .link{padding:0;min-height:28px;text-align:left}
+#more-break>.bars{margin:12px 0}
+.saves .sv{display:grid;gap:10px;align-content:start;padding:4px 0 10px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.row .grow{flex:1 1 200px}
+.pkteam{display:flex;gap:6px;margin-left:auto}
+#pgrid.busy{opacity:.5;pointer-events:none}
+@media(min-width:700px) and (max-width:1099px){
+  .res-in{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:32px}
+  .res-in>details,.res-in>.acts{grid-column:1/-1}
+  .big{font-size:64px}
+}
+@media(max-width:1099px){.res-in .ur{display:none}}
+@media(max-width:700px){
+  .app{gap:18px}
+  .app.none .lineup{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .pkh{flex-wrap:wrap}
+  .pc-add{font-size:13px}
+}
+@media(min-width:700px) and (max-width:1099px){
+  .res-in>.res-w{grid-column:2;grid-row:1/span 3}
+  .res-in>details{grid-column:1}
+}
+/* character and weapon on the left, artifacts on the right */
+.bgrid{grid-template-columns:minmax(0,1fr)}
+@media(min-width:700px){
+  .bgrid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto 1fr}
+  .bgrid>.card:nth-child(3){grid-column:2;grid-row:1/span 2}
+}
+.step button{min-height:0;width:32px;height:32px}
+.cons button{min-height:0}
+@media(max-width:420px){.step button{width:28px;height:28px}}
+#unclear:disabled{display:none}
+@media(max-width:700px){
+  .party-h{flex-wrap:nowrap}
+  .party-h>button{flex:none;padding:0 14px;min-height:40px;font-size:14px}
+  .build .cons{display:grid;grid-template-columns:repeat(7,minmax(0,40px));justify-content:space-between;gap:4px}
+  .build .cons button{width:100%;height:auto;aspect-ratio:1}
+}
+.pc-add{text-align:center}

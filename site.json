@@ -1,9 +1,9 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.0",
   "notes": [
-    "weapon pages",
-    "constellations and refinements now change damage",
-    "official trailers and endgame guides"
+    "a much simpler calculator that starts empty",
+    "team buffs switch themselves on",
+    "4-piece artifact set effects now count"
   ],
   "maintenance": {
     "on": false,

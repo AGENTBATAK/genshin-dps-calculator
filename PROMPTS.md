@@ -71,3 +71,4 @@ This part took the most rounds. After each one I reviewed the result and gave sp
 | 36 | Correction: each character's video should play as the intro on their page, not as a placeholder. | Each character page opens with that character's official video playing. |
 | 37 | Add an admin page so I can manage the YouTube links and start maintenance without editing code. | The admin page, which saves changes to GitHub. |
 | 38 | Deploy the site to GitHub Pages. | This repository. |
+| 39 | Simplify the calculator so anyone can use it without help, and remove the preloaded characters, which confuse visitors. | An empty start with four slots, one short form per character, buffs and set effects that switch themselves on, and everything else folded away under Advanced. |

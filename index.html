@@ -6,13 +6,13 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'sha256-+S5cjrE2kA9WKYoBqOcm8PSjn1mZpTjpO5Uc7USBpj0='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://gi.yatta.moe https://i.ytimg.com; connect-src 'self' https://gi.yatta.moe https://cdn.jsdelivr.net; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Genshin DPS Calculator</title>
-<meta name="description" content="Free, unofficial Genshin Impact DPS calculator with every character, weapon and artifact set. Build or import your team, get a quick DPS estimate, pick hits from real talents and see damage with every reaction.">
+<meta name="description" content="Free, unofficial Genshin Impact DPS calculator with every character, weapon and artifact set. Pick your team and get a DPS estimate straight away.">
 <meta name="theme-color" content="#231c3d">
 <link rel="preconnect" href="https://gi.yatta.moe" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=53">
+<link rel="stylesheet" href="css/style.css?v=54">
 <link rel="stylesheet" href="css/loader.css?v=42">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23231c3d'/%3E%3Cpath d='M14 46h8V30h-8zM28 46h8V18h-8zM42 46h8V24h-8z' fill='%23ff8f73'/%3E%3C/svg%3E">
 </head>
@@ -89,9 +89,9 @@
   </div>
 </dialog>
 
-<div class="dock" aria-label="Rotation summary">
+<div class="dock" aria-label="Your result" hidden>
   <p id="dock" aria-live="polite"></p>
-  <div class="acts"><button type="button" data-undo>Undo</button><button type="button" data-redo>Redo</button></div>
+  <div class="acts"><button type="button" data-undo>Undo</button></div>
 </div>
 <p class="toast" id="toast" role="status" hidden></p>
 <dialog id="pick" aria-label="Picker"></dialog>
@@ -100,12 +100,11 @@
 <section class="page">
   <div class="sh"><div><h1>How it works</h1><p>Everything is calculated in your browser with the game's published damage formulas. Percentages are used as decimals, so 46.6% is 0.466.</p></div></div>
   <div class="notes">
-    <div><h3>Using it</h3><p>Pick up to four characters, or import your real builds from a GOOD file (Genshin Optimizer, Inventory Kamera, Irminsul). For each, set level, constellation, talent levels, weapon and artifacts. Stats are computed from the game's own growth curves, like the character screen.</p><p>Press Estimate my rotation for a quick rough DPS, then refine it: add hits from each character's real talents, set how many times each lands, and pick reactions. Multipliers follow your talent level, including +3 levels from constellations.</p></div>
-    <div><h3>Tools that help you decide</h3><p>The damage sheet shows what every talent hit does with your build. What to improve ranks the next substat roll by DPS gained, and Find the best main stats tries all 210 sands, goblet and circlet combinations. Pin a DPS to see how each change compares, and save as many teams as you like.</p></div>
-    <div><h3>The rough estimate</h3><p>It assumes each burst once per rotation, skills on cooldown, lasting effects at about one hit per second, and normal-attack combos for the on-field character in the time left. It's a starting point. Characters whose damage comes from special states, such as charged attacks in a skill stance, need their counts adjusted.</p></div>
-    <div><h3>Team buffs</h3><p>Common set and weapon buffs, plus buffs from Bennett, Kujou Sara, Mona, Furina, Kazuha, Sucrose, Nahida and Zhongli, which use that character's real stats and talent levels when they're in your team. Anything else goes under each character's Buffs.</p></div>
-    <div><h3>Constellations and weapon passives</h3><p>The calculator reads the text of your unlocked constellations and of your weapon's passive at its refinement, and applies the plain bonuses it finds: ATK, HP, DEF, CRIT, Elemental Mastery, DMG Bonus by element or attack type, enemy RES decreases, and ATK from Max HP or Energy Recharge. It assumes each effect is active with full stacks, so untick any that aren't on the build page. Effects with a rare trigger, such as near death, start unticked.</p><p>Bespoke mechanics like extra hits, Bond of Life or cooldown changes aren't stat bonuses, so they're left out, along with bonuses for one named move or reaction. Add those under Extra buffs.</p></div>
-    <div><h3>What you add yourself</h3><p>Character passives and 4-piece set effects depend on timing and uptime, so you turn on the ones that are active under Buffs and enemy. Their full text is shown on each character page and next to your set.</p><p>Hit timing, internal cooldowns and elemental gauge are set by your counts. Split a hit into two rows when only some of its hits react.</p></div>
+    <div><h3>Using it</h3><p>Tap a slot and pick a character. They arrive at level 90 with a suitable weapon and good artifacts, so you see a number straight away. Then set their level, talents, constellation, weapon and artifacts to match your game.</p><p>That's all you need. Everything under Advanced is filled in for you.</p></div>
+    <div><h3>How attacks are worked out</h3><p>Everyone uses their burst once per fight and their skill whenever it's ready. Lasting effects hit about once a second, and the character you chose as staying on the field attacks in the time left. It's a starting point: characters who fight in a special stance may need their counts changed under Advanced, Rotation.</p><p>Vaporize, Melt, Aggravate and Spread aren't counted until you choose which hits react.</p></div>
+    <div><h3>Team buffs</h3><p>Buffs from Bennett, Kujou Sara, Mona, Furina, Kazuha, Sucrose, Nahida and Zhongli use that character's real stats and switch on when they're in your team. So do team-wide set effects such as Noblesse Oblige and Viridescent Venerer when someone wears them. The results list every buff that's counted, and you can untick any under Advanced, Team buffs.</p></div>
+    <div><h3>Artifact sets, constellations and weapons</h3><p>4-piece set effects, plain bonuses from unlocked constellations and the weapon's passive at its refinement all count. They're assumed to be active, usually with full stacks. Under More options you can see each one and untick any you don't keep up. Rare ones, such as effects after defeating an enemy, start unticked.</p><p>Some things aren't counted: extra hits, reaction-only set bonuses, and character passives. Add those by hand under More options.</p></div>
+    <div><h3>Tools that help you decide</h3><p>What should I upgrade next? ranks your next substat roll by the DPS it adds. Pick the best main stats for me tries every sands, goblet and circlet. Compare from here shows how much each change is worth.</p></div>
     <div><h3>Talent hits</h3><p>DMG = (Σ talent % × stat × Base DMG Multiplier + flat DMG) × (1 + DMG Bonus − enemy DMG Reduction) × (1 + Elevation) × DEF multiplier × RES multiplier × CRIT multiplier × amplifying multiplier.</p><p>Average CRIT multiplier = 1 + CRIT Rate × CRIT DMG, with CRIT Rate held between 0% and 100%.</p></div>
     <div><h3>DEF and RES</h3><p>DEF multiplier = (character Lv + 100) ÷ ((character Lv + 100) + (enemy Lv + 100) × (1 − DEF reduction) × (1 − DEF ignored)). DEF reduction stops at 90%.</p><p>RES multiplier = 1 − RES ÷ 2 below 0%, 1 − RES from 0% to 75%, and 1 ÷ (4 × RES + 1) at 75% or more.</p></div>
     <div><h3>Vaporize and Melt</h3><p>Multiplier = 2 (Hydro on Pyro, Pyro on Cryo) or 1.5 (Pyro on Hydro, Cryo on Pyro) × (1 + 2.78 × EM ÷ (EM + 1400) + reaction bonus).</p></div>
@@ -121,7 +120,7 @@
 <noscript><p class="band">This calculator needs JavaScript turned on.</p></noscript>
 <script src="js/calc.js?v=19"></script>
 <script src="js/data.js?v=41"></script>
-<script src="js/app.js?v=54"></script>
+<script src="js/app.js?v=55"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module" src="js/intro3d.js?v=44"></script>
 </body>

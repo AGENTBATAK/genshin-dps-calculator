@@ -41,13 +41,15 @@
 
   // Common team buffs. fx returns stat adds in internal units (fractions for %, plain numbers for flat) or {shred}.
   const QB = [
-    { id: 'nob', name: 'Noblesse Oblige (4-piece)', note: 'Party ATK +20% after the wearer uses their burst.', party: true, fx: () => ({ atkP: 0.2 }) },
-    { id: 'mill', name: 'Tenacity of the Millelith (4-piece)', note: "Party ATK +20% after the wearer's skill hits.", party: true, fx: () => ({ atkP: 0.2 }) },
-    { id: 'inst', name: 'Instructor (4-piece)', note: 'Party Elemental Mastery +120 after the wearer triggers a reaction.', party: true, fx: () => ({ em: 120 }) },
-    { id: 'ttds', name: 'Thrilling Tales of Dragon Slayers', note: 'The character who comes in next gets ATK +24% to +48% (R1 to R5).', one: true, ref: true, fx: q => ({ atkP: [0.24, 0.3, 0.36, 0.42, 0.48][q.r - 1] || 0.24 }) },
-    { id: 'petra', name: 'Archaic Petra (4-piece)', note: 'Party +35% DMG for the element of the crystallize shard picked up.', party: true, el: ['Pyro', 'Hydro', 'Electro', 'Cryo'], fx: q => ({ [q.el]: 0.35 }) },
-    { id: 'vv', name: 'Viridescent Venerer (4-piece)', note: 'Enemy RES −40% to the swirled element.', el: ['Pyro', 'Hydro', 'Electro', 'Cryo'], fx: q => ({ shred: { [q.el]: 40 } }) },
-    { id: 'deep', name: 'Deepwood Memories (4-piece)', note: 'Enemy Dendro RES −30% after the wearer hits with Dendro.', fx: () => ({ shred: { Dendro: 30 } }) },
+    { id: 'nob', set: 'Noblesse Oblige', name: 'Noblesse Oblige (4-piece)', note: 'Party ATK +20% after the wearer uses their burst.', party: true, fx: () => ({ atkP: 0.2 }) },
+    { id: 'mill', set: 'Tenacity of the Millelith', name: 'Tenacity of the Millelith (4-piece)', note: "Party ATK +20% after the wearer's skill hits.", party: true, fx: () => ({ atkP: 0.2 }) },
+    { id: 'inst', set: 'Instructor', name: 'Instructor (4-piece)', note: 'Party Elemental Mastery +120 after the wearer triggers a reaction.', party: true, fx: () => ({ em: 120 }) },
+    { id: 'ttds', wep: 'Thrilling Tales of Dragon Slayers', name: 'Thrilling Tales of Dragon Slayers', note: 'The character who comes in next gets ATK +24% to +48% (R1 to R5).', one: true, ref: true, fx: q => ({ atkP: [0.24, 0.3, 0.36, 0.42, 0.48][q.r - 1] || 0.24 }) },
+    { id: 'petra', set: 'Archaic Petra', name: 'Archaic Petra (4-piece)', note: 'Party +35% DMG for the element of the crystallize shard picked up.', party: true, el: ['Pyro', 'Hydro', 'Electro', 'Cryo'], fx: q => ({ [q.el]: 0.35 }) },
+    { id: 'vv', set: 'Viridescent Venerer', name: 'Viridescent Venerer (4-piece)', note: 'Enemy RES −40% to the swirled element.', el: ['Pyro', 'Hydro', 'Electro', 'Cryo'], fx: q => ({ shred: { [q.el]: 40 } }) },
+    { id: 'deep', set: 'Deepwood Memories', name: 'Deepwood Memories (4-piece)', note: 'Enemy Dendro RES −30% after the wearer hits with Dendro.', fx: () => ({ shred: { Dendro: 30 } }) },
+    { id: 'scroll', set: 'Scroll of the Hero of Cinder City', name: 'Scroll of the Hero of Cinder City (4-piece)', note: 'Party +12% DMG for the element that reacted, or +40% if the wearer uses Nightsoul.', party: true, el: ['Pyro', 'Hydro', 'Electro', 'Cryo', 'Anemo', 'Geo', 'Dendro'], fx: q => ({ [q.el]: q.by && /Nightsoul/i.test(charOf(q.by).talents.map(t => t.desc).join(' ')) ? 0.4 : 0.12 }) },
+    { id: 'silk', set: "Silken Moon's Serenade", name: "Silken Moon's Serenade (4-piece)", note: 'Party Elemental Mastery +60 after the wearer deals Elemental DMG.', party: true, fx: () => ({ em: 60 }) },
     { id: 'zl', who: '10000030', name: "Zhongli's Jade Shield", note: 'Enemy RES −20% to every element while shielded characters attack.', fx: () => ({ shred: Object.fromEntries(ELS.map(e => [e, 20])) }) },
     { id: 'ben', who: '10000032', name: 'Bennett: Fantastic Voyage', note: "Flat ATK = Bennett's base ATK (character + weapon) × his burst's ATK Bonus Ratio, +20% of base ATK at C1.", one: true,
       fx: (q, x) => { const t = x.c.talents.find(s => s.slot === 'bu'); const r = D.talentNum(t, /ATK Bonus Ratio/i, effLv(x.m, x.c, 'bu')) + (x.m.con >= 1 ? 0.2 : 0); return { atk: x.ms.base.atk * r }; } },
@@ -85,7 +87,7 @@
     return x;
   }
   const cleanId = v => String(v == null ? '' : v).replace(/[^a-z0-9-]/gi, '').slice(0, 24);
-  const cleanFx = o => { const r = {}; if (o && typeof o === 'object') for (const k in o) if (/^(?:c[1-6]|w)-\d{1,2}$/.test(k)) r[k] = !!o[k]; return r; };
+  const cleanFx = o => { const r = {}; if (o && typeof o === 'object') for (const k in o) if (/^(?:c[1-6]|w|s)-\d{1,2}$/.test(k)) r[k] = !!o[k]; return r; };
   function norm(d) {
     if (!d || typeof d !== 'object' || !Array.isArray(d.team)) return null;
     const s = fill(d, { v: 2, time: 20, sel: 0 });
@@ -110,7 +112,7 @@
     if (d.qb && typeof d.qb === 'object') for (const k in d.qb) {
       if (!QB.some(x => x.id === k)) continue;
       const q = d.qb[k] || {};
-      s.qb[k] = { on: !!q.on, to: /^m[0-3]$/.test(String(q.to || '')) ? q.to : '', el: ELS.includes(q.el) ? q.el : 'Pyro', r: clamp(Math.round(num(q.r, 1)), 1, 5) };
+      s.qb[k] = { on: !!q.on, to: /^m[0-3]$/.test(String(q.to || '')) ? q.to : '', el: ELS.includes(q.el) ? q.el : '', r: clamp(Math.round(num(q.r, 1)), 1, 5) };
     }
     s.reso = fill(d.reso, RESO());
     s.enemy = fill(d.enemy, ENEMY());
@@ -199,13 +201,68 @@
     (c.cons || []).slice(0, clamp(Math.round(num(m.con)), 0, 6)).forEach((k, i) => D.readEffects(k.desc).forEach((e, j) => list.push({ ...e, id: `c${i + 1}-${j}`, tag: `C${i + 1}` })));
     const w = WP[m.w.id];
     if (w && w.type === c.weapon && w.passive) D.readEffects(w.passive.text(clamp(Math.round(num(m.w.r, 1)), 1, 5))).forEach((e, j) => list.push({ ...e, id: `w-${j}`, tag: `R${clamp(Math.round(num(m.w.r, 1)), 1, 5)}` }));
+    list.push(...set4Fx(m, c));
     list.forEach(e => { const u = m.fx && m.fx[e.id]; e.on = u === undefined ? !e.rare : !!u; });
     return list;
   }
   const FXN = { atkP: 'ATK', hpP: 'Max HP', defP: 'DEF', cr: 'CRIT Rate', cd: 'CRIT DMG', er: 'Energy Recharge', all: 'DMG', allEle: 'Elemental DMG', na: 'Normal Attack DMG', ca: 'Charged Attack DMG', plunge: 'Plunging Attack DMG', skill: 'Elemental Skill DMG', burst: 'Elemental Burst DMG', cca: 'Charged Attack CRIT Rate' };
   const fxLabel = (e, c) => e.k === 'shred' ? `Enemy ${/Elemental/.test(e.el) ? 'Elemental' : e.el} RES −${fmt1(e.v)}%`
-    : e.k === 'conv' ? (e.from === 'hp' ? `ATK + ${fmt1(e.v * 100)}% of Max HP` : `ATK + ${fmt1(e.v * 100)}% of Energy Recharge above 100% (up to ${fmt1(e.cap * 100)}%)`)
+    : e.k === 'conv' ? (e.from === 'erb' ? `Elemental Burst DMG + ${fmt1(e.v * 100)}% of Energy Recharge (up to ${fmt1(e.cap * 100)}%)` : e.from === 'hp' ? `ATK + ${fmt1(e.v * 100)}% of Max HP` : `ATK + ${fmt1(e.v * 100)}% of Energy Recharge above 100% (up to ${fmt1(e.cap * 100)}%)`)
     : e.k === 'em' ? `Elemental Mastery +${fmt(e.v)}` : `${FXN[e.k] || `${e.k === 'ele' ? c.el : e.k} DMG`} +${fmt1(e.v * 100)}%`;
+  // 4-piece set effects, written out by hand from the game's text: set wording is too varied to read automatically.
+  // They assume you use the set as intended. "when" is shown next to each one so it can be switched off if it doesn't apply.
+  // Effects that buff the whole team are in QB below instead, and reaction-only bonuses are left out.
+  const P4 = (k, v, when = '', rare = false) => ({ k, v, when, rare });
+  const melee = c => ['WEAPON_SWORD_ONE_HAND', 'WEAPON_CLAYMORE', 'WEAPON_POLE'].includes(c.weapon);
+  const SET4 = {
+    'A Day Carved From Rising Winds': () => [P4('atkP', 0.25, 'after hitting an enemy')],
+    'Blizzard Strayer': (c, x) => [P4('cr', x.n.Cryo && x.n.Hydro ? 0.4 : 0.2, x.n.Cryo && x.n.Hydro ? 'against frozen enemies' : 'against enemies affected by Cryo')],
+    'Bloodstained Chivalry': () => [P4('ca', 0.5, 'after defeating an enemy', true)],
+    'Crimson Witch of Flames': () => [P4('Pyro', 0.075, 'one stack, after a skill')],
+    'Desert Pavilion Chronicle': () => ['na', 'ca', 'plunge'].map(k => P4(k, 0.4, 'after a Charged Attack')),
+    'Disenchantment in Deep Shadow': (c, x) => x.n.Cryo && x.n.Electro ? [P4('cr', 0.16, 'against enemies with Superconduct')] : [],
+    'Emblem of Severed Fate': () => [{ k: 'conv', from: 'erb', v: 0.25, cap: 0.75, when: '' }],
+    'Empyrean Sojourn': () => [P4('skill', 0.25), P4('burst', 0.25)],
+    'Epochal Advent': c => c.el === 'Cryo' ? [P4('cr', 0.2, 'on Cryo damage')] : [],
+    'Finale of the Deep Galleries': () => [P4('na', 0.6, 'at 0 Energy'), P4('burst', 0.6, 'at 0 Energy')],
+    'Fragment of Harmonic Whimsy': () => [P4('all', 0.54, 'three stacks, from Bond of Life changes')],
+    'Gilded Dreams': (c, x) => { const same = Math.min(3, (x.n[c.el] || 1) - 1), diff = Math.min(3, x.size - (x.n[c.el] || 1)); return [same ? P4('atkP', 0.14 * same, 'after a reaction') : null, diff ? P4('em', 50 * diff, 'after a reaction') : null].filter(Boolean); },
+    "Gladiator's Finale": c => melee(c) ? [P4('na', 0.35)] : [],
+    'Golden Troupe': (c, x) => [P4('skill', x.off ? 0.5 : 0.25, x.off ? 'while off the field' : 'while on the field')],
+    'Heart of Depth': () => [P4('na', 0.3, 'after a skill'), P4('ca', 0.3, 'after a skill')],
+    'Husk of Opulent Dreams': () => [P4('defP', 0.24, 'four stacks'), P4('Geo', 0.24, 'four stacks')],
+    Lavawalker: (c, x) => x.n.Pyro ? [P4('all', 0.35, 'against enemies affected by Pyro')] : [],
+    "Long Night's Oath": () => [P4('plunge', 0.75, 'five stacks')],
+    'Marechaussee Hunter': () => [P4('cr', 0.36, 'three stacks, when HP changes')],
+    "Night of the Sky's Unveiling": () => [P4('cr', 0.15, 'after Lunar reactions')],
+    'Nighttime Whispers in the Echoing Woods': () => [P4('Geo', 0.2, 'after a skill')],
+    "Nymph's Dream": () => [P4('atkP', 0.25, 'three stacks'), P4('Hydro', 0.15, 'three stacks')],
+    'Obsidian Codex': () => [P4('cr', 0.4, 'in Nightsoul\'s Blessing')],
+    'Pale Flame': () => [P4('atkP', 0.18, 'two stacks'), P4('Physical', 0.25, 'two stacks')],
+    'Retracing Bolide': () => [P4('na', 0.4, 'while shielded'), P4('ca', 0.4, 'while shielded')],
+    'Scarlet Proof': () => [P4('cr', 0.16, 'after Stellar Swirl')],
+    "Shimenawa's Reminiscence": () => ['na', 'ca', 'plunge'].map(k => P4(k, 0.5, 'after a skill')),
+    Thundersoother: (c, x) => x.n.Electro ? [P4('all', 0.35, 'against enemies affected by Electro')] : [],
+    'Unfinished Reverie': (c, x) => x.n.Dendro && x.n.Pyro ? [P4('all', 0.5, 'near a burning enemy')] : [],
+    'Vermillion Hereafter': () => [P4('atkP', 0.48, 'after a burst, with four HP drops')],
+    "Vourukasha's Glow": () => [P4('skill', 0.1), P4('burst', 0.1)],
+    "Wanderer's Troupe": c => melee(c) ? [] : [P4('ca', 0.35)],
+    Berserker: () => [P4('cr', 0.24, 'below 70% HP', true)],
+    'Brave Heart': () => [P4('all', 0.3, 'against enemies above 50% HP')],
+    'Martial Artist': () => [P4('na', 0.25, 'after a skill'), P4('ca', 0.25, 'after a skill')],
+    'Resolution of Sojourner': () => [P4('cca', 0.3)]
+  };
+  const has4 = (m, name) => { const a = setById(m.a.s1); return !!a && a.name === name && (m.a.mode === '4' || m.a.s1 === m.a.s2); };
+  function set4Fx(m, c) {
+    const a = setById(m.a.s1); if (!a || !SET4[a.name] || !has4(m, a.name)) return [];
+    const n = teamEls(), ms = filled(), f = ms.find(x => x.id === S.field) || ms[0];
+    return SET4[a.name](c, { n, size: ms.length, off: !!f && f.id !== m.id }).map((e, j) => ({ ...e, id: `s-${j}`, tag: 'S', src: a.four }));
+  }
+  // Characters whose skill or burst turns their own normal attacks elemental ("... that cannot be overridden").
+  // INF_YES covers those whose conversion is written in a passive or a normal-attack description; Xinyan's text only applies Pyro to themself.
+  const INF_YES = ['Arlecchino', 'Keqing', 'Navia', 'Skirk', 'Xilonen'], INF_NO = ['Xinyan'];
+  const infuses = c => INF_YES.includes(c.name) || !INF_NO.includes(c.name) && c.weapon !== 'WEAPON_CATALYST' && c.weapon !== 'WEAPON_BOW' && c.talents.some(t => t.slot !== 'na' && String(t.desc || '').split(/\n|\.\s/).some(s => /infus|overrid/i.test(s) && !(/Plunging Attack/i.test(s) && !/Normal/i.test(s))));
+
   function memberStats(m, R, extra) {
     const c = charOf(m); if (!c || !L) return null;
     const [l, p] = D.lvParse(m.lv);
@@ -244,7 +301,7 @@
       cat: { na: acc.na, ca: acc.ca, plunge: acc.plunge, skill: acc.skill, burst: acc.burst }, ccr: { ca: acc.cca }
     };
     // conversions use the finished stats: ATK from Max HP (Staff of Homa), ATK from Energy Recharge (Engulfing Lightning)
-    convs.forEach(e => { if (e.from === 'hp') st.atk += e.v * st.hp; else if (e.from === 'er') st.atk += baseAtk * Math.min(e.cap, e.v * Math.max(0, st.er - 1)); });
+    convs.forEach(e => { if (e.from === 'hp') st.atk += e.v * st.hp; else if (e.from === 'erb') st.cat.burst += Math.min(e.cap, e.v * st.er); else if (e.from === 'er') st.atk += baseAtk * Math.min(e.cap, e.v * Math.max(0, st.er - 1)); });
     return { st, base: { hp: cs.hp, atk: baseAtk, def: cs.def, catk: cs.atk }, ws, cs, w };
   }
   function hitScale(h) {
@@ -259,19 +316,31 @@
   const filled = () => S.team.filter(m => charOf(m));
   function defEl() {
     const n = {}; filled().forEach(m => { const e = charOf(m).el; if (['Pyro', 'Hydro', 'Electro', 'Cryo'].includes(e)) n[e] = (n[e] || 0) + 1; });
-    return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || 'Pyro';
+    const f = filled().find(m => m.id === S.field) || filled()[0], fe = f ? charOf(f).el : '';
+    return Object.keys(n).sort((a, b) => n[b] - n[a] || (b === fe) - (a === fe))[0] || 'Pyro';
   }
-  function qbState(d) {
-    const q = S.qb[d.id] || { on: false, to: '', el: '', r: 1 };
+  // Who in the team provides this buff, if anyone: the character themself, or whoever wears the set or holds the weapon.
+  function qbBy(d) {
     const ms = filled();
-    const to = ms.some(m => m.id === q.to) ? q.to : (S.field && ms.some(m => m.id === S.field) ? S.field : (ms[0] ? ms[0].id : ''));
-    const el = d.el && d.el.includes(q.el) ? q.el : (d.el ? (d.el.includes(defEl()) ? defEl() : d.el[0]) : '');
-    return { on: !!q.on, to, el, r: clamp(num(q.r, 1), 1, 5) };
+    if (d.who) return ms.find(m => m.aid === d.who) || null;
+    if (d.set) return ms.find(m => has4(m, d.set) && (d.id !== 'vv' || charOf(m).el === 'Anemo')) || null;
+    if (d.wep) return ms.find(m => WP[m.w.id] && WP[m.w.id].name.replace(/["“”]/g, '') === d.wep) || null;
+    return null;
+  }
+  // Team buffs are on by themselves when someone in the team provides them. A tick or untick by the user wins.
+  function qbState(d) {
+    const u = S.qb[d.id], q = u || {}, by = qbBy(d), ms = filled();
+    const main = ms.find(m => m.id === S.field) || ms[0];
+    const to = ms.some(m => m.id === q.to) ? q.to : main ? main.id : '';
+    const dflt = d.el && d.el.includes(defEl()) ? defEl() : d.el ? d.el[0] : '';
+    const el = d.el && d.el.includes(q.el) ? q.el : dflt;
+    const self = d.one && by && to === by.id && !d.who; // the next character in, never the holder
+    return { on: u ? !!u.on : !!by && !self, auto: !u && !!by, by, to, el, r: clamp(num(u ? q.r : by && d.ref ? by.w.r : 1, 1), 1, 5) };
   }
   function computeAll() {
     const R = reso();
     const present = {}; filled().forEach(m => { present[m.aid] = m; });
-    const active = QB.filter(d => (!d.who || present[d.who]) && S.qb[d.id] && S.qb[d.id].on);
+    const active = QB.filter(d => (!d.who || present[d.who]) && qbState(d).on);
     const extra = {}, shred = {}, info = {};
     const addX = (mid, obj) => { const x = extra[mid] || (extra[mid] = {}); for (const k in obj) x[k] = (x[k] || 0) + obj[k]; };
     const pass = () => { const st = {}; S.team.forEach(m => { st[m.id] = memberStats(m, R, extra[m.id]); }); return st; };
@@ -282,7 +351,7 @@
       targets.forEach(t => addX(t, r));
       const [k, v] = Object.entries(r)[0] || [];
       const val = k ? (D.FLAT.has(k) ? `+${fmt(v)} ${k === 'em' ? 'EM' : k.toUpperCase()}` : `+${fmt1(v * 100)}% ${k === 'all' ? 'DMG' : k === 'atkP' ? 'ATK' : k + ' DMG'}`) : '';
-      info[d.id] = val + (d.party ? (d.notSelf ? ' to the others' : ' to the party') : targets[0] ? ` to ${memberName(targets[0])}` : '');
+      info[d.id] = val + (d.party ? (d.notSelf ? ' to the others' : ' to the team') : targets[0] ? ` to ${memberName(targets[0])}` : '');
     };
     active.filter(d => !d.who || d.id === 'zl').forEach(d => applyQB(d, null));
     const p1 = pass();
@@ -346,12 +415,11 @@
   const memberName = id => { const i = S.team.findIndex(m => m.id === id); return i < 0 ? 'Team' : mname(S.team[i], i); };
 
   // ---------- calculator view ----------
-  const CTABS = [['build', 'Build'], ['rot', 'Rotation'], ['buffs', 'Buffs and enemy'], ['save', 'Save and share']];
-  let ctab = 'build';
-  try { const t = sessionStorage.getItem('gdps:ctab'); if (CTABS.some(x => x[0] === t)) ctab = t; } catch (e) { /* default tab */ }
+  // Advanced sections. They start folded away, because the estimate fills all of them in on its own.
+  const CTABS = [['rot', 'Rotation'], ['buffs', 'Team buffs'], ['enemy', 'Enemy']];
+  let ctab = 'rot';
   function showTab(k, focus) {
     ctab = k;
-    try { sessionStorage.setItem('gdps:ctab', k); } catch (e) { /* fine */ }
     CTABS.forEach(([x]) => {
       const t = document.getElementById('ct-' + x), p = document.getElementById('pane-' + x);
       if (t) t.setAttribute('aria-selected', x === k);
@@ -359,77 +427,115 @@
     });
     if (focus) { const t = document.getElementById('ct-' + k); if (t) t.focus(); }
   }
+  // Opens a folded section and brings it into view.
+  function openSection(id, k) {
+    const d = document.getElementById(id); if (!d) return;
+    d.open = true; if (k) showTab(k);
+    d.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
+  }
   function calcHTML() {
+    const op = id => openMore.has(id) ? ' open' : '';
     return `
-<div class="app">
+<div class="app" id="app">
 <section class="party" aria-labelledby="h-party">
-  <div class="party-h"><h1 id="h-party">Your party</h1><p>Tap a character to edit them. The glow shows how much of the damage each one deals.</p></div>
+  <div class="party-h"><div><h1 id="h-party"></h1><p id="p-party"></p></div><button type="button" class="sec" id="clear">Clear team</button><button type="button" class="sec" id="unclear" data-undo>Undo</button></div>
   <div class="lineup" id="slots"></div>
 </section>
-<aside class="results" aria-label="Results">
+<aside class="results" id="results" aria-label="Results">
   <div class="res-in">
-    <p class="lab">Team DPS</p>
-    <p class="big" id="dps">0</p>
-    <p class="hint">Average damage per second, crits included</p>
-    <div class="kv"><span><b id="tot">0</b> damage in</span><label class="inl"><input id="t_-time" data-o="t_" data-k="time" type="number" inputmode="decimal" step="any" min="0.1" value="${esc(S.time)}" aria-label="Rotation length in seconds"> seconds</label></div>
-    <p class="hint" id="cnt"></p>
-    <p class="cmp" id="cmp"></p>
-    <div class="acts"><button type="button" class="sec" id="pin">Pin to compare</button><button type="button" class="sec" id="unpin" hidden>Clear pin</button></div>
-    <h2 class="rh">Biggest hits</h2>
-    <div class="bars" id="byhit"></div>
+    <div class="res-n">
+      <p class="lab">Team DPS</p>
+      <p class="big" id="dps">0</p>
+      <p class="hint">Average damage per second over a <span id="secs">20</span>-second fight</p>
+      <p class="cmp" id="cmp"></p>
+      <div class="acts"><button type="button" class="pri" id="gosave">Save team</button><button type="button" class="sec" id="share">Copy link</button></div>
+    </div>
+    <div class="res-w">
+      <div id="mainatk"></div>
+      <div id="counted"></div>
+    </div>
+    <details class="inline" id="more-break"${op('more-break')}><summary>Where the damage comes from</summary>
+      <p class="note"><b id="tot">0</b> total damage. <span id="cnt"></span></p>
+      <div class="bars" id="byhit"></div>
+      <div class="acts"><button type="button" class="sec" id="pin">Compare from here</button><button type="button" class="sec" id="unpin" hidden>Stop comparing</button></div>
+    </details>
     <div class="acts ur"><button type="button" class="sec" data-undo>Undo</button><button type="button" class="sec" data-redo>Redo</button></div>
   </div>
 </aside>
 <div class="main-col">
-<div class="ctabs" role="tablist" aria-label="Calculator sections">
-  ${CTABS.map(([k, l]) => `<button type="button" role="tab" id="ct-${k}" data-ctab="${k}" aria-controls="pane-${k}" aria-selected="${ctab === k}">${l}</button>`).join('')}
-</div>
-<section class="pane" id="pane-build" role="tabpanel" aria-labelledby="ct-build"${ctab === 'build' ? '' : ' hidden'}>
-  <div class="tabs" role="tablist" aria-label="Party members" id="tabs"></div>
-  <div id="build"></div>
-</section>
-<section class="pane" id="pane-rot" role="tabpanel" aria-labelledby="ct-rot"${ctab === 'rot' ? '' : ' hidden'}>
-  <div class="rot-h" id="roth"></div>
-  <div class="rlist" id="hits"></div>
-  <div class="acts"><button type="button" class="pri" id="addhit">Add a hit</button></div>
-</section>
-<section class="pane" id="pane-buffs" role="tabpanel" aria-labelledby="ct-buffs"${ctab === 'buffs' ? '' : ' hidden'}>
-  <div class="card"><h3>Team buffs</h3><p class="note">Turn on the buffs your team gives. A support's own buff appears when they're in your party and uses their real stats.</p><div class="qlist" id="qb"></div></div>
-  <div class="card"><h3>Enemy</h3><div class="grid" id="enemy"></div>
-    <details class="more" id="more-res"><summary>Each element's RES and shred</summary><p class="note">Shred lowers RES, such as Viridescent Venerer (−40% to the swirled element) or Zhongli's shield (−20% to all).</p><div class="resg" id="resg"></div></details>
+<div id="build"></div>
+<details class="more" id="adv"${op('adv')}><summary><span>Advanced<small>Rotation, team buffs and enemy. These are filled in for you, so you can skip them.</small></span></summary><div class="more-in">
+  <div class="ctabs" role="tablist" aria-label="Advanced settings">
+    ${CTABS.map(([k, l]) => `<button type="button" role="tab" id="ct-${k}" data-ctab="${k}" aria-controls="pane-${k}" aria-selected="${ctab === k}">${l}</button>`).join('')}
   </div>
-  <div class="card"><h3>Elemental resonance</h3><div class="reso" id="reso"></div></div>
-</section>
-<section class="pane save" id="pane-save" role="tabpanel" aria-labelledby="ct-save"${ctab === 'save' ? '' : ' hidden'}>
-  <div class="saves">
-    <div class="card">
-      <h3>My teams</h3>
-      <p class="note">Saved in this browser. Open one to keep working on it.</p>
-      <div class="row"><label class="f grow"><span>Team name</span><input id="tname" type="text" maxlength="40" autocomplete="off" placeholder="e.g. National team"></label><button type="button" class="pri" id="savet">Save this team</button></div>
-      <div id="teams" class="teams"></div>
-    </div>
-    <div class="card">
-      <h3>Import your real builds</h3>
-      <p class="note">Export a GOOD file from <a href="https://frzyc.github.io/genshin-optimizer/">Genshin Optimizer</a> (Database → Download), or scan your account with a GOOD-format scanner such as Inventory Kamera or Irminsul. Your exact levels, talents, weapons and artifacts come in. The file never leaves your browser.</p>
-      <label class="f"><span>GOOD file (.json)</span><input id="goodfile" type="file" accept=".json,application/json"></label>
-    </div>
-    <div class="card">
-      <h3>Share</h3>
-      <p class="note">A share link carries the whole build, so whoever opens it sees exactly your team.</p>
-      <div class="acts">
-        <button type="button" class="pri" id="share">Copy share link</button>
-        <button type="button" id="copy">Copy build text</button>
-        <button type="button" id="load">Load pasted text</button>
-        <button type="button" id="sample">Load sample team</button>
-        <button type="button" id="clear">Start empty</button>
-      </div>
-      <label class="f"><span>Build text, share link or GOOD text</span><textarea id="imp" spellcheck="false" placeholder="Paste here, then press Load pasted text"></textarea></label>
-    </div>
+  <section class="pane" id="pane-rot" role="tabpanel" aria-labelledby="ct-rot"${ctab === 'rot' ? '' : ' hidden'}>
+    <div class="rot-h" id="roth"></div>
+    <div class="rlist" id="hits"></div>
+    <div class="acts"><button type="button" class="sec" id="addhit">Add a hit</button></div>
+  </section>
+  <section class="pane" id="pane-buffs" role="tabpanel" aria-labelledby="ct-buffs"${ctab === 'buffs' ? '' : ' hidden'}>
+    <p class="note">Buffs from your characters and the sets they wear are switched on for you. Untick any you don't keep up.</p>
+    <div class="qlist" id="qb"></div>
+    <h4 class="qh">Elemental resonance</h4><div class="reso" id="reso"></div>
+  </section>
+  <section class="pane" id="pane-enemy" role="tabpanel" aria-labelledby="ct-enemy"${ctab === 'enemy' ? '' : ' hidden'}>
+    <div class="grid" id="enemy"></div>
+    <details class="inline" id="more-res"><summary>Resistance for each element</summary><p class="note">Shred lowers resistance, such as Viridescent Venerer (−40% to the swirled element) or Zhongli's shield (−20% to all).</p><div class="resg" id="resg"></div></details>
+  </section>
+</div></details>
+<details class="more" id="saved"${op('saved')}><summary><span>Saved teams and import<small>Keep teams in this browser, or bring in your real builds from a file.</small></span></summary><div class="more-in saves">
+  <div class="sv" id="savebox">
+    <h4>Save this team</h4>
+    <div class="row"><label class="f grow"><span>Team name</span><input id="tname" type="text" maxlength="40" autocomplete="off"></label><button type="button" class="sec" id="savet">Save</button></div>
+  </div>
+  <div class="sv"><h4>Saved teams</h4><div id="teams" class="teams"></div></div>
+  <div class="sv">
+    <h4>Import your real builds</h4>
+    <p class="note">Choose the file exported by <a href="https://frzyc.github.io/genshin-optimizer/">Genshin Optimizer</a> (Database, then Download) or by a scanner such as Inventory Kamera or Irminsul. It never leaves your browser.</p>
+    <label class="f"><span>Build file (.json, GOOD format)</span><input id="goodfile" type="file" accept=".json,application/json"></label>
+    <details class="inline"><summary>Paste a link or text instead</summary><label class="f"><span>Share link or file text</span><textarea id="imp" spellcheck="false"></textarea></label><div class="acts"><button type="button" class="sec" id="load">Load it</button></div></details>
   </div>
   <p class="msg" id="msg" role="status"></p>
-</section>
+</div></details>
 </div>
 </div>`;
+  }
+
+  // What the page shows depends on whether there's anyone in the team yet: an empty team is just four slots to fill.
+  function fixSel() { if (!S.team[S.sel].aid) { const i = S.team.findIndex(m => m.aid); if (i >= 0) S.sel = i; } }
+  function renderShell() {
+    const app = $('#app'); if (!app) return;
+    const any = S.team.some(m => m.aid);
+    app.classList.toggle('none', !any);
+    ['results', 'build', 'adv', 'clear', 'savebox'].forEach(id => { const e = document.getElementById(id); if (e) e.hidden = !any; });
+    const dk = $('.dock'); if (dk) dk.hidden = !any;
+    $('#unclear').hidden = any;
+    $('#h-party').textContent = any ? 'Your team' : 'Build your team';
+    $('#p-party').textContent = any ? 'Tap a character to set their level, weapon and artifacts.' : 'Tap a slot to add a character. One is enough to get a number.';
+    renderMainAtk();
+  }
+  // The one thing about how you play that the estimate can't guess: who stays on the field.
+  const mainOf = () => { const ms = filled(); return ms.find(m => m.id === S.field) || ms[0] || null; };
+  function renderMainAtk() {
+    const b = $('#mainatk'); if (!b) return;
+    const ms = filled(), f = mainOf();
+    b.innerHTML = ms.length > 1 && S.rot === 'auto' ? `<h2 class="rh" id="h-main">Who stays on the field most?</h2><div class="mainpick" role="group" aria-labelledby="h-main">${ms.map(m => { const c = charOf(m); return `<button type="button" data-field="${m.id}" aria-pressed="${m === f}"><span class="pic r${c.rank}">${img(c.icon, '')}</span><span>${esc(c.name)}</span></button>`; }).join('')}</div>` : '';
+  }
+  // Team buffs that are in the number, in plain words, so nothing is counted behind the user's back.
+  function countedHTML(A) {
+    const it = QB.filter(d => A.info[d.id]).map(d => [d.name.replace(/ \(4-piece\)/, '').split(':')[0], A.info[d.id]]);
+    if (A.R.Pyro) it.push(['Two Pyro characters', '+25% ATK to the team']);
+    if (A.R.Hydro) it.push(['Two Hydro characters', '+25% Max HP to the team']);
+    if (A.R.Cryo) it.push(['Two Cryo characters', '+15% CRIT Rate to the team']);
+    if (A.R.Geo) it.push(['Two Geo characters', '+15% DMG to the team']);
+    if (A.R.Dendro) it.push(['Two Dendro characters', `+${fmt(A.R.Dendro)} EM to the team`]);
+    const els = new Set(filled().map(m => charOf(m).el)), rx = [];
+    if (els.has('Pyro') && els.has('Hydro')) rx.push('Vaporize');
+    if (els.has('Pyro') && els.has('Cryo')) rx.push('Melt');
+    if (els.has('Electro') && els.has('Dendro')) rx.push('Aggravate', 'Spread');
+    const need = rx.length && !S.hits.some(h => h.kind === 'talent' && h.rx !== 'none');
+    return (it.length ? `<h2 class="rh">Team buffs counted</h2><ul class="cntd">${it.map(([a, b]) => `<li><span>${esc(a)}</span><b>${esc(b)}</b></li>`).join('')}</ul>` : '')
+      + (need ? `<p class="note">${esc(rx.join(' and '))} ${rx.length > 1 ? "aren't" : "isn't"} counted yet, so your real damage may be higher. <button type="button" class="link" data-a="addrx">Choose which hits react</button></p>` : '');
   }
 
   // Party lineup: tall portraits with a light pillar sized to each character's share of team damage.
@@ -449,34 +555,32 @@
       </button>`;
     }).join('');
   }
-  function tabsHTML() {
-    return S.team.map((m, i) => { const c = charOf(m); return `<button type="button" role="tab" aria-selected="${i === S.sel}" data-slot="${i}" class="tab" style="--el:${ELV(c && c.el)}">${c ? `<span class="pic xs r${c.rank}">${img(c.icon, '')}</span>${esc(c.name)}` : `<span class="pic xs empty" aria-hidden="true"></span>Slot ${i + 1}`}</button>`; }).join('');
-  }
-
-  // The list of effects applied from constellations ('C') or the weapon passive ('R'), each with an on/off box.
+  // The list of effects applied from constellations ('C'), the weapon passive ('R') or a 4-piece set ('S'), each with an on/off box.
   function fxBoxHTML(m, c, kind) {
-    const w = WP[m.w.id], r = clamp(Math.round(num(m.w.r, 1)), 1, 5);
-    if (kind === 'C' ? !(+m.con > 0) : !(w && w.type === c.weapon && w.passive)) return '';
     const arr = autoFx(m, c).filter(e => e.tag[0] === kind);
-    const head = kind === 'C' ? 'Applied from your constellations' : `Applied from the passive at R${r}`;
-    const empty = kind === 'C' ? 'No stat bonuses in these constellations. Add special effects under Extra buffs.' : 'No stat bonus here that can be applied on its own. Add it under Extra buffs if it matters.';
-    const list = arr.length ? `<div class="fxl">${arr.map(e => `<label class="fxr" title="${esc(e.src)}"><input type="checkbox" data-o="mf_${m.id}" data-k="${e.id}"${e.on ? ' checked' : ''}><b>${e.tag}</b><span>${esc(fxLabel(e, c))}${e.rare ? ' <small>rare trigger, so off to start</small>' : ''}</span></label>`).join('')}</div>` : `<p class="note">${empty}</p>`;
-    return `<div class="f fxbox"><span>${head}</span>${list}</div>`;
+    if (!arr.length) return '';
+    const head = kind === 'C' ? 'From constellations' : kind === 'R' ? 'From the weapon' : 'From the artifact set';
+    return `<div class="f fxbox"><span>${head}</span><div class="fxl">${arr.map(e => `<label class="fxr" title="${esc(e.src || '')}"><input type="checkbox" data-o="mf_${m.id}" data-k="${e.id}"${e.on ? ' checked' : ''}><b>${kind === 'S' ? 'Set' : e.tag}</b><span>${esc(fxLabel(e, c))}${e.when ? ` <small>${esc(e.when)}</small>` : ''}${e.rare ? ' <small>rarely active, so off to start</small>' : ''}</span></label>`).join('')}</div></div>`;
   }
-  const fxSig = (m, c, kind) => kind + m.con + '|' + m.w.id + m.w.r + '|' + autoFx(m, c).filter(e => e.tag[0] === kind).map(e => e.id + fxLabel(e, c)).join(',');
+  const fxAll = (m, c) => fxBoxHTML(m, c, 'C') + fxBoxHTML(m, c, 'R') + fxBoxHTML(m, c, 'S') || '<p class="note">No bonuses from constellations, weapon or set to list for this build.</p>';
+  const fxSig = (m, c) => m.id + '|' + autoFx(m, c).map(e => e.id + fxLabel(e, c)).join(',');
+  // Levels in plain words. 80/90 in the game's shorthand is "Level 80"; 80/80 is the same level before ascending.
+  function lvName(v) {
+    const s = String(v), [l, cap] = s.split('/').map(Number);
+    return `Level ${l}${cap && l === cap && l < 90 ? ' (not ascended)' : ''}`;
+  }
+  const lvList = (opts, cur) => { const o = opts.slice().reverse(); if (!o.includes(cur)) o.unshift(cur); return o.map(x => [x, lvName(x)]); };
+  const QPICK = [['low', 'Starter'], ['mid', 'Good'], ['high', 'Great'], ['custom', 'Type my own']];
+  const QHINT = { none: 'No substats are counted.', low: 'Correct main stats, but few CRIT substats.', mid: 'Most pieces have some CRIT. Pick this if you aren\'t sure.', high: 'Nearly every piece rolled well into CRIT.', custom: 'Add up the substats from all five pieces.' };
   function buildHTML() {
     const m = S.team[S.sel], c = charOf(m), o = 'm_' + m.id;
-    if (!m.aid) return `<div class="empty-slot"><p>This slot is empty.</p><button type="button" class="pri" data-a="pickc" data-i="${S.sel}">Choose a character</button></div>`;
-    if (!c) return `<div class="empty-slot"><p>Loading character data…</p></div>`;
+    if (!m.aid) return '';
+    if (!c) return `<div class="empty-slot"><p>Loading this character…</p></div>`;
     const w = WP[m.w.id] && WP[m.w.id].type === c.weapon ? WP[m.w.id] : null;
-    const lvOpts = D.LVOPTS.map(x => [x, `Lv. ${x}`]);
-    if (!D.LVOPTS.includes(m.lv)) lvOpts.unshift([m.lv, `Lv. ${m.lv}`]);
     const wCap = w ? w.maxCap : 90;
-    const wOpts = D.LVOPTS.filter(x => { const [l] = D.lvParse(x, 100); const cap = x.includes('/') ? +x.split('/')[1] : l; return cap <= wCap; }).map(x => [x, `Lv. ${x}`]);
-    if (!wOpts.some(x => x[0] === m.w.lv)) wOpts.unshift([m.w.lv, `Lv. ${m.w.lv}`]);
+    const wOpts = D.LVOPTS.filter(x => { const [l] = D.lvParse(x, 100); const cap = x.includes('/') ? +x.split('/')[1] : l; return cap <= wCap; });
     const gobOpts = D.MAIN.goblet.slice(); if (!gobOpts.includes(m.a.goblet)) gobOpts.push(m.a.goblet);
-    const mv = m.a.mv || {}, hasMv = Object.keys(mv).length > 0;
-    const mvText = hasMv ? PIECES.map(p => { const k = p === 'flower' ? 'hp' : p === 'plume' ? 'atk' : m.a[p]; const v = Number.isFinite(mv[p]) ? mv[p] : (D.MAINV[k] || D.MAINV.ele); return `${p.charAt(0).toUpperCase() + p.slice(1)} ${D.FLAT.has(k) ? fmt(v) : pct(v)}`; }).join(' · ') : '';
+    const hasMv = Object.keys(m.a.mv || {}).length > 0;
     const rxs = C.rxOpts(c.el);
     // talents: the game's icon with - and + buttons; a level raised by constellations shows in cyan, as in the game.
     // The hidden select underneath is what saves the value, so the usual change handling applies.
@@ -489,68 +593,63 @@
         <select id="${id}" class="vh" tabindex="-1" aria-hidden="true" data-o="mt_${m.id}" data-k="${s}">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<option value="${n}"${n === cur ? ' selected' : ''}>${n}</option>`).join('')}</select>
       </div>`;
     }).join('');
-    const consFx = `<div id="fxc">${fxBoxHTML(m, c, 'C')}</div>`, wFx = `<div id="fxw">${fxBoxHTML(m, c, 'R')}</div>`;
     const consUI = `<div class="f"><span>Constellation</span><div class="cons" role="group" aria-label="Constellation">${[0, 1, 2, 3, 4, 5, 6].map(n => `<button type="button" class="${n === +m.con ? 'on' : ''}${n > 0 && n <= +m.con ? ' lit' : ''}" data-setsel="${o}-con" data-v="${n}" aria-pressed="${n === +m.con}" title="${n ? `Constellation ${n}` : 'No constellations'}">C${n}</button>`).join('')}</div></div>`;
-    const sets = activeSets(m);
-    const setOpts = [['', 'None']].concat(L.sets.filter(s => s.two).map(s => [s.id, s.name]));
-    const mainName = k => k === 'ele' ? `${c.el} DMG` : D.PNAME[k] + (D.FLAT.has(k) ? '' : (k === 'atkP' || k === 'hpP' || k === 'defP' ? ' %' : ''));
+    const sets = activeSets(m), split = m.a.s1 && m.a.mode !== '4';
+    const setOpts = [['', 'No set']].concat(L.sets.filter(s => s.two).map(s => [s.id, s.name]).sort((a, b) => a[1].localeCompare(b[1])));
+    const mainName = k => k === 'ele' ? `${c.el} DMG` : k === 'Physical' ? 'Physical DMG' : D.PNAME[k] + (k === 'atkP' || k === 'hpP' || k === 'defP' ? ' %' : '');
     const more = (id, title, body) => `<details class="more" id="${id}"${openMore.has(id) ? ' open' : ''}><summary>${title}</summary><div class="more-in">${body}</div></details>`;
     return `
 <div class="build" style="--el:${ELV(c.el)}">
   <div class="bhead r${c.rank}">
     <span class="bh-art">${img(c.icon, '')}</span>
     <div class="bh-txt">
-      <p class="meta"><span class="tag el"><span class="dot"></span>${esc(c.el)}</span><span class="tag">${esc(c.wname)}</span><span class="stars" aria-label="${c.rank} stars">${stars(c.rank)}</span></p>
       <h2>${esc(c.name)}</h2>
-      <div class="acts"><button type="button" class="sec" data-a="pickc" data-i="${S.sel}">Change</button><a class="btn sec" href="#character/${esc(c.id)}">Talents</a><button type="button" class="sec" data-a="clearc" data-i="${S.sel}">Remove</button></div>
+      <p class="note">Set these to match your game.</p>
     </div>
+    <div class="acts"><button type="button" class="sec" data-a="pickc" data-i="${S.sel}">Swap</button><button type="button" class="sec" data-a="clearc" data-i="${S.sel}">Remove</button></div>
   </div>
   <div class="bgrid">
     <div class="card">
       <h3>Character</h3>
-      ${sel(o, 'lv', 'Level', m.lv, lvOpts)}
+      ${sel(o, 'lv', 'Level', m.lv, lvList(D.LVOPTS, m.lv))}
+      <div class="f"><span>Talent levels</span><div class="tals">${tl}</div></div>
       ${consUI}${sel(o, 'con', 'Constellation', m.con, [0, 1, 2, 3, 4, 5, 6].map(n => [n, 'C' + n]), 'vh')}
-      <div class="f"><span>Talents</span><div class="tals">${tl}</div></div>
-      ${consFx}
-      ${c.weapon !== 'WEAPON_CATALYST' ? `<label class="ck small"><input type="checkbox" id="m_${m.id}-inf" data-o="m_${m.id}" data-k="inf"${m.inf ? ' checked' : ''}>Attacks deal ${esc(c.el)} DMG (elemental infusion)</label>` : ''}
     </div>
     <div class="card">
       <h3>Weapon</h3>
       <button type="button" class="wpick" data-a="pickw">
-        ${w ? `<span class="pic r${w.rank}">${img(w.icon, '')}</span><span><b>${esc(w.name)}</b><small id="wstat"></small></span>` : `<span class="pic empty" aria-hidden="true"></span><span><b>Choose a ${esc(c.wname.toLowerCase())}</b><small>No weapon yet</small></span>`}
+        ${w ? `<span class="pic r${w.rank}">${img(w.icon, '')}</span><span><b>${esc(w.name)}</b><small id="wstat"></small></span><span class="wp-go">Change</span>` : `<span class="pic empty" aria-hidden="true"></span><span><b>${m.w.id ? 'Loading the weapon…' : `Choose a ${esc(c.wname.toLowerCase())}`}</b><small>${m.w.id ? '' : 'No weapon yet'}</small></span>`}
       </button>
-      ${w ? `<div class="grid two">${sel('mw_' + m.id, 'lv', 'Level', m.w.lv, wOpts)}${sel('mw_' + m.id, 'r', 'Refinement', m.w.r, [1, 2, 3, 4, 5].map(n => [n, 'R' + n]))}</div>
-      ${wFx}
-      ${w.passive ? `<details class="inline"><summary>${esc(w.passive.name)}</summary><p class="ptxt">${esc(w.passive.text(clamp(m.w.r, 1, 5)))}</p></details>` : ''}
-      <a class="wlink" href="#weapon/${esc(w.id)}">Open the weapon page</a>` : ''}
+      ${w ? `<div class="grid two">${sel('mw_' + m.id, 'lv', 'Level', m.w.lv, lvList(wOpts, m.w.lv))}${sel('mw_' + m.id, 'r', 'Refinement', m.w.r, [1, 2, 3, 4, 5].map(n => [n, 'R' + n]))}</div>
+      ${w.passive ? `<details class="inline"><summary>What this weapon does</summary><p class="ptxt">${esc(w.passive.text(clamp(m.w.r, 1, 5)))}</p></details>` : ''}` : ''}
     </div>
     <div class="card">
       <h3>Artifacts</h3>
-      <div class="grid two">
-        ${sel('ma_' + m.id, 's1', m.a.s1 && m.a.mode !== '4' ? 'First set' : 'Set', m.a.s1, setOpts)}
-        ${m.a.s1 ? sel('ma_' + m.id, 'mode', 'Pieces', m.a.mode, [['4', 'All 4 from this set'], ['22', '2 + 2 with another set']]) : ''}
-        ${m.a.s1 && m.a.mode !== '4' ? sel('ma_' + m.id, 's2', 'Second set', m.a.s2, setOpts, 'wide') : ''}
-      </div>
+      ${sel('ma_' + m.id, 's1', split ? 'First set (2 pieces)' : 'Set (4 pieces)', m.a.s1, setOpts)}
+      ${split ? sel('ma_' + m.id, 's2', 'Second set (2 pieces)', m.a.s2, setOpts) : ''}
+      <div class="f"><span>How good are they?</span><div class="qpick" role="group" aria-label="Artifact quality">${QPICK.map(([k, l]) => `<button type="button" data-setsel="ma_${m.id}-q" data-ev="input" data-v="${k}" aria-pressed="${m.a.q === k}">${l}</button>`).join('')}</div><small>${QHINT[m.a.q] || ''}</small></div>
+      ${sel('ma_' + m.id, 'q', 'Artifact quality', m.a.q, QOPTS, 'vh')}
+      ${m.a.q === 'custom' ? `<div class="grid">${SUB_KEYS.map(([k, l]) => fld('ms_' + m.id, k, l, m.a.sub[k])).join('')}</div>` : ''}
       <div class="grid mains">
         ${sel('ma_' + m.id, 'sands', 'Sands', m.a.sands, D.MAIN.sands.map(k => [k, mainName(k)]))}
         ${sel('ma_' + m.id, 'goblet', 'Goblet', m.a.goblet, gobOpts.map(k => [k, mainName(k)]))}
         ${sel('ma_' + m.id, 'circlet', 'Circlet', m.a.circlet, D.MAIN.circlet.map(k => [k, mainName(k)]))}
       </div>
-      ${sel('ma_' + m.id, 'q', 'Substats', m.a.q, QOPTS)}
-      ${m.a.q === 'custom' ? `<div class="grid">${SUB_KEYS.map(([k, l]) => fld('ms_' + m.id, k, l, m.a.sub[k])).join('')}</div>` : ''}
-      ${sets.length ? `<details class="inline"><summary>Set effects</summary>${sets.map(s => `<div class="set">${img(s.icon, '', 'si')}<p><b>${esc(s.name)}</b><span>2 pieces: ${esc(s.two)}</span>${m.a.mode === '4' || m.a.s1 === m.a.s2 ? `<span>4 pieces: ${esc(s.four)}</span>` : ''}</p></div>`).join('')}<p class="note">2-piece stat bonuses are counted for you. Turn on a 4-piece effect under Buffs and enemy, or add it in Extra buffs below.</p></details>` : ''}
-      ${hasMv ? `<p class="note">Main stat values come from your import. <button type="button" class="link" data-a="resetmv">Use 5★ +20 values</button></p>` : ''}
-    </div>
-    <div class="card stats">
-      <h3>Stats</h3>
-      <dl id="fstats"></dl>
+      <div class="acts"><button type="button" class="sec" id="bestmain">Pick the best main stats for me</button></div>
+      ${sets.length ? `<details class="inline"><summary>What ${sets.length > 1 ? 'these sets do' : 'this set does'}</summary>${sets.map(s => `<div class="set">${img(s.icon, '', 'si')}<p><b>${esc(s.name)}</b><span>2 pieces: ${esc(s.two)}</span>${has4(m, s.name) ? `<span>4 pieces: ${esc(s.four)}</span>` : ''}</p></div>`).join('')}</details>` : ''}
+      ${hasMv ? `<p class="note">Main stat values come from your import. <button type="button" class="link" data-a="resetmv">Use fully levelled values</button></p>` : ''}
     </div>
   </div>
-  ${more('more-buffs', `Extra buffs for ${esc(c.name)}`, `<p class="note">Passives, constellations, weapon passives and anything else that's active in your rotation. Their text is on the <a href="#character/${esc(c.id)}">talents page</a>.</p><div class="grid">${BUFF_KEYS.map(([k, l]) => fld('mb_' + m.id, k, k === 'ele' ? `${c.el} DMG Bonus %` : l, m.b[k])).join('')}</div>`)}
-  ${more('more-sheet', 'Damage of every talent hit', `<div class="sheet-h"><p class="note">Each hit with this build, against your enemy, with team buffs.</p><label class="f"><span>Reaction</span><select id="sheetrx">${rxs.map(([v, l]) => `<option value="${v}"${(sheetRx[m.id] || 'none') === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
-      <div class="scroll"><table class="num sheet"><thead><tr><th>Hit</th><th>Scaling</th><th>Non-crit</th><th>Crit</th><th>Average</th></tr></thead><tbody id="sheet"></tbody></table></div>`)}
-  ${more('more-adv', 'What to upgrade next', `<p class="note">How much team DPS one more average 5★ substat roll would add to ${esc(c.name)}.</p><div id="advice" class="bars light"></div>
-      <div class="acts"><button type="button" class="sec" id="bestmain">Find the best main stats</button></div><p id="bestout" class="note" role="status"></p>`)}
+  ${more('more-adv', 'What should I upgrade next?', `<p class="note">How much team DPS one more good substat roll would add to ${esc(c.name)}, best first.</p><div id="advice" class="bars light"></div>`)}
+  ${more('more-stats', `Check ${esc(c.name)}'s stats against your game`, `<div class="stats"><dl id="fstats"></dl></div>`)}
+  ${more('more-opts', `More options for ${esc(c.name)}`, `
+    <div class="f"><span>Bonuses counted</span><small>Untick any that aren't active when you play.</small></div>
+    <div id="fxc">${fxAll(m, c)}</div>
+    ${c.weapon !== 'WEAPON_CATALYST' ? `<label class="ck small"><input type="checkbox" id="m_${m.id}-inf" data-o="m_${m.id}" data-k="inf"${m.inf ? ' checked' : ''}>Normal attacks deal ${esc(c.el)} damage</label>` : ''}
+    ${m.a.s1 ? sel('ma_' + m.id, 'mode', 'Artifact set pieces', m.a.mode, [['4', '4 pieces of one set'], ['22', '2 pieces each of two sets']]) : ''}
+    <details class="inline"><summary>Add other buffs by hand</summary><p class="note">For food, passives or anything else that's active. ${esc(c.name)}'s passives are on the <a href="#character/${esc(c.id)}">character page</a>.</p><div class="grid">${BUFF_KEYS.map(([k, l]) => fld('mb_' + m.id, k, k === 'ele' ? `${c.el} DMG Bonus %` : l, m.b[k])).join('')}</div></details>
+    <details class="inline" id="sheetbox"><summary>Damage of every talent hit</summary><div class="sheet-h"><p class="note">Each hit with this build and your team's buffs.</p><label class="f"><span>Reaction</span><select id="sheetrx">${rxs.map(([v, l]) => `<option value="${v}"${(sheetRx[m.id] || 'none') === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
+      <div class="scroll"><table class="num sheet"><thead><tr><th>Hit</th><th>Scaling</th><th>Non-crit</th><th>Crit</th><th>Average</th></tr></thead><tbody id="sheet"></tbody></table></div></details>`)}
 </div>`;
   }
 
@@ -566,7 +665,7 @@
           <div class="chips">${t.entries.map(e => `<button type="button" class="chip" data-addsrc="${esc(e.id)}" data-m="${m.id}"><span class="dot" style="--el:${ELV(effEl(m, e))}"></span>${esc(e.label)} <small>${esc(scaleText(D.entryScale(t, e, lv)))}</small></button>`).join('')}</div></div>`;
         }).join('')}</div>`;
     }).join('');
-    return `${talents || '<p class="note">Add characters to your party first.</p>'}
+    return `${talents || '<p class="note">Add characters to your team first.</p>'}
       <div class="ah"><h3>Something else</h3><div class="chips">
         <button type="button" class="chip" data-add="talent">A hit with my own numbers</button>
         <button type="button" class="chip" data-add="trans">Transformative reaction (Swirl, Bloom, Overloaded…)</button>
@@ -580,12 +679,11 @@
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
   }
   function rotHeadHTML() {
-    const ms = filled(), auto = S.rot === 'auto';
-    return `<div class="seg" role="group" aria-label="Rotation"><button type="button" data-rot="auto" aria-pressed="${auto}">Estimated for me</button><button type="button" data-rot="custom" aria-pressed="${!auto}">My own</button></div>
-      <p class="note">${auto ? 'Built from your party: each burst once, skills on cooldown, and normal attacks from the on-field character. Change any count or reaction and it stays changed.' : 'Your own rotation. Add, edit and reorder hits to match how you play.'}</p>
+    const auto = S.rot === 'auto';
+    return `<div class="seg" role="group" aria-label="Rotation"><button type="button" data-rot="auto" aria-pressed="${auto}">Worked out for me</button><button type="button" data-rot="custom" aria-pressed="${!auto}">My own</button></div>
+      <p class="note">${auto ? 'Everyone uses their burst once and their skill whenever it\'s ready, and your on-field character attacks in between. Change how often a hit lands, or which reaction it triggers, right here.' : 'Your own rotation. Add, edit and reorder hits to match how you play.'}</p>
       <div class="grid">
-        ${auto && ms.length ? `<label class="f"><span>On-field character</span><select id="field">${ms.map(m => `<option value="${m.id}"${m.id === S.field ? ' selected' : ''}>${esc(charOf(m).name)}</option>`).join('')}</select></label>` : ''}
-        <label class="f"><span>Rotation length (seconds)</span><input id="t_-time2" data-o="t_" data-k="time" type="number" inputmode="decimal" step="any" min="1" value="${esc(S.time)}"></label>
+        <label class="f"><span>Fight length (seconds)</span><input id="t_-time2" data-o="t_" data-k="time" type="number" inputmode="decimal" step="any" min="1" value="${esc(S.time)}"></label>
         ${auto && Object.keys(S.ov).length ? `<div class="f"><span>&nbsp;</span><button type="button" class="sec" id="resetov">Clear my changes</button></div>` : ''}
       </div>`;
   }
@@ -657,7 +755,7 @@
   }
 
   function enemyHTML() {
-    const E = S.enemy;
+    const E = S.enemy; if (!$('#enemy')) return;
     const same = ELS.every(e => num(E.res[e]) === num(E.res.Pyro));
     $('#enemy').innerHTML = fld('e_', 'lvl', 'Enemy level', E.lvl, ' min="1" max="200" step="1"') +
       `<label class="f"><span>RES to every element %</span><input id="resall" type="number" inputmode="decimal" step="any" value="${same ? esc(E.res.Pyro) : ''}" placeholder="${same ? '' : 'Differs by element'}"></label>` +
@@ -683,16 +781,16 @@
     const row = d => {
       const q = qbState(d), o = 'q_' + d.id;
       return `<div class="qrow${q.on ? ' on' : ''}">
-        <label class="ck"><input type="checkbox" id="${o}-on" data-o="${o}" data-k="on"${q.on ? ' checked' : ''}><span class="qn"><b>${esc(d.name)}</b><small>${esc(d.note)}</small></span></label>
+        <label class="ck"><input type="checkbox" id="${o}-on" data-o="${o}" data-k="on"${q.on ? ' checked' : ''}><span class="qn"><b>${esc(d.name)}</b><small>${esc(d.note)}${q.auto && q.on ? ' Added for you.' : ''}</small></span></label>
         ${q.on ? `<span class="qv" id="qv-${d.id}"></span>` : ''}
         ${q.on && (d.one || d.el || d.ref) ? `<div class="qopts">${d.one ? sel(o, 'to', 'Who gets it', q.to, ms.map(m => [m.id, charOf(m).name])) : ''}${d.el ? sel(o, 'el', 'Element', q.el, d.el) : ''}${d.ref ? sel(o, 'r', 'Refinement', q.r, [1, 2, 3, 4, 5].map(n => [n, 'R' + n])) : ''}</div>` : ''}
       </div>`;
     };
-    const mine = QB.filter(d => d.who && present.has(d.who)), common = QB.filter(d => !d.who);
-    return (mine.length ? `<h4 class="qh">From your party</h4>${mine.map(row).join('')}` : '') + `<h4 class="qh">Artifact sets and weapons</h4>${common.map(row).join('')}`;
+    const mine = QB.filter(d => (d.who && present.has(d.who)) || (!d.who && qbBy(d))), common = QB.filter(d => !d.who && !mine.includes(d));
+    return (mine.length ? `<h4 class="qh">From your team</h4>${mine.map(row).join('')}` : '') + `<h4 class="qh">Other sets and weapons</h4>${common.map(row).join('')}`;
   }
   function renderQB() { const q = $('#qb'); if (q) q.innerHTML = qbHTML(); }
-  function renderSlots() { const s = $('#slots'); if (s) s.innerHTML = slotsHTML(); const t = $('#tabs'); if (t) t.innerHTML = tabsHTML(); summoned.clear(); }
+  function renderSlots() { const s = $('#slots'); if (s) s.innerHTML = slotsHTML(); summoned.clear(); renderShell(); }
   let lastSel = -1;
   function renderBuild() {
     const b = $('#build'); if (!b) return;
@@ -700,13 +798,12 @@
     if (lastSel !== S.sel && lastSel !== -1 && b.firstElementChild) b.firstElementChild.classList.add('enter');
     lastSel = S.sel;
   }
-  function renderAdders() { const a = $('#adders'); if (!a) return; const open = [...a.querySelectorAll('details[open] summary')].map(x => x.textContent); a.innerHTML = addersHTML(); a.querySelectorAll('details').forEach(d => { if (open.includes(d.querySelector('summary').textContent)) d.open = true; }); }
   function renderHits() {
     const h = $('#hits'); if (!h) return;
-    h.innerHTML = S.hits.length ? S.hits.map(hitHTML).join('') : `<p class="note empty-rot">No hits yet. Press Estimate my rotation, or open a character's talents above and tap a hit.</p>`;
+    h.innerHTML = S.hits.length ? S.hits.map(hitHTML).join('') : `<p class="note empty-rot">No hits yet. Press Add a hit to choose from your characters' talents.</p>`;
     justAdded.clear();
   }
-  function renderCalcParts() { renderSlots(); renderBuild(); renderQB(); renderEst(); renderAdders(); renderHits(); enemyHTML(); const t = $('#t_-time'); if (t) t.value = S.time; const tl = $('#teams'); if (tl) tl.innerHTML = teamsHTML(); update(); undoBtns(); }
+  function renderCalcParts() { if (!pick) fixSel(); renderSlots(); renderBuild(); renderQB(); renderEst(); renderHits(); enemyHTML(); const tl = $('#teams'); if (tl) tl.innerHTML = teamsHTML(); const tn = $('#tname'); if (tn) tn.placeholder = teamName(); update(); undoBtns(); }
 
   // ---------- motion helpers ----------
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -778,10 +875,10 @@
     });
     tween($('#dps'), dps);
     $('#tot').textContent = fmt(tot);
-    $('#cnt').textContent = `${fmt1(S.hits.reduce((a, h) => a + cnt(h), 0))} hits from ${S.hits.length} rotation rows`;
+    const nh = S.hits.reduce((a, h) => a + cnt(h), 0); $('#cnt').textContent = nh ? `${fmt(nh)} hits, biggest first:` : '';
     const sorted = A.rows.map(x => ({ ...x, t: x.r.avg * cnt(x.h) })).sort((a, b) => b.t - a.t), mx = sorted[0] ? sorted[0].t : 0;
-    keyedBars($('#byhit'), sorted.slice(0, 10).map(x => ({ k: x.h.id, label: x.s.f && !x.h.name.trim() ? x.s.f.e.label : hname(x.h), who: x.h.kind === 'lsi' ? 'Team' : memberName(x.h.c), share: pct(tot ? x.t / tot : 0), v: x.t, el: x.r.el })), mx,
-      sorted.length > 10 ? `and ${sorted.length - 10} smaller rows` : '', 'Add hits to see your biggest ones here.');
+    keyedBars($('#byhit'), sorted.slice(0, 6).map(x => ({ k: x.h.id, label: x.s.f && !x.h.name.trim() ? x.s.f.e.label : hname(x.h), who: x.h.kind === 'lsi' ? 'Team' : memberName(x.h.c), share: pct(tot ? x.t / tot : 0), v: x.t, el: x.r.el })), mx,
+      sorted.length > 6 ? `and ${sorted.length - 6} smaller hits` : '', 'Add hits to see your biggest ones here.');
     // party pillars: each character's share of team damage
     const per = {}; S.team.forEach(m => { per[m.id] = A.rows.reduce((a, x) => a + (x.r.per[m.id] || 0) * cnt(x.h), 0); });
     const topShare = Math.max(0, ...Object.values(per)) / (tot || 1);
@@ -789,7 +886,7 @@
       const f = document.getElementById('pf-' + m.id), dd = document.getElementById('pd-' + m.id); if (!f) return;
       const share = tot ? per[m.id] / tot : 0;
       f.style.setProperty('--h', topShare > 0 ? (0.08 + 0.84 * share / topShare).toFixed(3) : '0.08');
-      if (dd) dd.innerHTML = `<b>${fmt(per[m.id] / time)}</b><small>DPS, ${pct(share)} of team</small>`;
+      if (dd) dd.innerHTML = `<b>${fmt(per[m.id] / time)}</b><small>${pct(share)} of team</small>`;
       const pm = document.getElementById('pm-' + m.id), meta = metaHTML(m); if (pm && pm.innerHTML !== meta) pm.innerHTML = meta;
     });
     // build panel numbers
@@ -811,7 +908,7 @@
         e.title = v > base ? `Level ${base}, raised to ${v} by constellations` : `Level ${base}`;
         e.parentElement.querySelectorAll('[data-step]').forEach(b => { b.disabled = +b.dataset.d < 0 ? base <= 1 : base >= 10; });
       });
-      [['fxc', 'C'], ['fxw', 'R']].forEach(([id, kind]) => { const box = document.getElementById(id); if (!box) return; const sig = fxSig(m, c, kind); if (box.dataset.sig !== sig) { box.dataset.sig = sig; box.innerHTML = fxBoxHTML(m, c, kind); } });
+      const box = $('#fxc'); if (box) { const sig = fxSig(m, c); if (box.dataset.sig !== sig) { box.dataset.sig = sig; box.innerHTML = fxAll(m, c); } }
       document.querySelectorAll('.cons [data-v]').forEach(b => { const n = +b.dataset.v, cn = +m.con; b.classList.toggle('on', n === cn); b.classList.toggle('lit', n > 0 && n <= cn); b.setAttribute('aria-pressed', n === cn); });
     }
     // damage sheet for the selected member
@@ -832,22 +929,24 @@
       const list = rollAdvice(S.sel, computeAll().tot).filter(x => x.g > 0.00005);
       const mxg = list[0] ? list[0].g : 0;
       box.innerHTML = list.length ? list.slice(0, 6).map(x => `<div class="bar"><div class="bl"><span>${esc(x.n)} +${fmt1(x.v)}${x.u}</span><b>+${(x.g * 100).toFixed(2)}%</b></div><div class="tr"><i style="width:${Math.max(1, x.g / mxg * 100)}%;background:var(--acc)"></i></div></div>`).join('')
-        : `<p class="note">Add rotation hits for ${esc(c ? c.name : 'this character')} to see which stats help most.</p>`;
+        : `<p class="note">${esc(c ? c.name : 'This character')} deals no damage in this rotation, so there's nothing to compare.</p>`;
     }, 250);
     // team buff values
     QB.forEach(d => { const e = document.getElementById('qv-' + d.id); if (e) e.textContent = A.info[d.id] || ''; });
     // comparison with the pinned DPS
     const cmp = $('#cmp');
     if (cmp) {
-      if (pin && pin.dps > 0) { const g = dps / pin.dps - 1; cmp.innerHTML = `${g >= 0 ? '▲' : '▼'} <b>${g >= 0 ? '+' : ''}${(g * 100).toFixed(1)}%</b> vs pinned ${fmt(pin.dps)} DPS`; cmp.className = 'cmp ' + (g >= 0 ? 'up' : 'down'); }
+      if (pin && pin.dps > 0) { const g = dps / pin.dps - 1; cmp.innerHTML = `${g >= 0 ? '▲' : '▼'} <b>${g >= 0 ? '+' : ''}${(g * 100).toFixed(1)}%</b> compared with ${fmt(pin.dps)}`; cmp.className = 'cmp ' + (g >= 0 ? 'up' : 'down'); }
       else cmp.textContent = '';
       $('#unpin').hidden = !pin;
     }
-    ['t_-time', 't_-time2'].forEach(id => { const e = document.getElementById(id); if (e && e !== document.activeElement && num(e.value) !== num(S.time)) e.value = S.time; });
+    const te = document.getElementById('t_-time2'); if (te && te !== document.activeElement && num(te.value) !== num(S.time)) te.value = S.time;
+    $('#secs').textContent = fmt1(time);
+    const cb = $('#counted'); if (cb) { const h = countedHTML(A); if (cb.dataset.h !== h) { cb.dataset.h = h; cb.innerHTML = h; } }
     const E = A.E;
     ELS.forEach(e => { const r = (num(E.res[e]) - num(E.shred[e])) / 100, o = document.getElementById('ro-' + e); if (o) o.textContent = `RES ${fmt1(r * 100)}%${num(E.shred[e]) !== num(S.enemy.shred[e]) ? ' with team buffs' : ''} → damage × ${C.resMult(r).toFixed(3)}`; });
     const df = $('#defo'); if (df) df.textContent = `DEF multiplier for a Lv. 90 character: × ${C.defMult(90, E.lvl, E.dr / 100, E.di / 100).toFixed(3)}${E.dr > 90 ? ' (DEF reduction is capped at 90%)' : ''}`;
-    clearTimeout(dockT); dockT = setTimeout(() => { const k = $('#dock'); if (k) k.textContent = `${fmt(dps)} DPS${pin && pin.dps > 0 ? ` (${dps >= pin.dps ? '+' : ''}${((dps / pin.dps - 1) * 100).toFixed(1)}%)` : ''}, ${fmt(tot)} damage in ${fmt1(time)} s`; }, 300);
+    clearTimeout(dockT); dockT = setTimeout(() => { const k = $('#dock'); if (k) k.textContent = `${fmt(dps)} DPS${pin && pin.dps > 0 ? ` (${dps >= pin.dps ? '+' : ''}${((dps / pin.dps - 1) * 100).toFixed(1)}%)` : ''}`; }, 300);
     lastDps = dps;
     window.__rows = sorted.map(x => ({ Hit: x.s.f && !x.h.name.trim() ? x.s.f.e.label : hname(x.h), Character: x.h.kind === 'lsi' ? 'Team' : memberName(x.h.c), Count: fmt1(cnt(x.h)), 'Average per hit': fmt(x.r.avg), Total: fmt(x.t), Share: pct(tot ? x.t / tot : 0) }));
   }
@@ -867,7 +966,7 @@
     const inTeam = new Set(S.team.map(m => m.aid));
     return list.length ? list.map(x => {
       const dis = pick && inTeam.has(x.id) && S.team[pick.i].aid !== x.id;
-      return `<${pick ? 'button type="button"' : 'a'} class="ci r${x.rank}" ${pick ? `data-pick="${x.id}"${dis ? ' disabled' : ''}` : `href="#character/${x.id}"`} style="--el:${ELV(x.el)}"><span class="ci-art">${img(x.icon, '')}</span><span class="ci-el" title="${esc(x.el)}"></span><span class="nm">${esc(x.name)}</span>${dis ? '<small class="ci-tag">In party</small>' : ''}</${pick ? 'button' : 'a'}>`;
+      return `<${pick ? 'button type="button"' : 'a'} class="ci r${x.rank}" ${pick ? `data-pick="${x.id}"${dis ? ' disabled' : ''}` : `href="#character/${x.id}"`} style="--el:${ELV(x.el)}"><span class="ci-art">${img(x.icon, '')}</span><span class="ci-el" title="${esc(x.el)}"></span><span class="nm">${esc(x.name)}</span>${dis ? '<small class="ci-tag">In team</small>' : ''}</${pick ? 'button' : 'a'}>`;
     }).join('') : `<p class="note">No characters match.</p>`;
   }
   function charsHTML() {
@@ -887,7 +986,7 @@
     return `<section class="char-hero r${c.rank}" style="--el:${ELV(c.el)}">
       <div class="ch-art">${img(c.splash, c.name, 'art')}${YT.chars[c.name] && !quietVideo() ? bgVideo(YT.chars[c.name], 'ch-video') : ''}</div>
       <div class="ch-info"><p class="meta"><span class="tag el"><span class="dot"></span>${esc(c.el)}</span><span class="tag">${esc(c.wname)}</span><span class="stars" aria-label="${c.rank} stars">${stars(c.rank)}</span></p><h1>${esc(c.name)}</h1>${c.title ? `<p class="ttl">${esc(c.title)}</p>` : ''}${c.detail ? `<p class="lede">${esc(c.detail)}</p>` : ''}
-      <div class="acts"><button type="button" class="pri" data-a="addteam" data-id="${esc(c.id)}">Add to my party</button>${YT.chars[c.name] ? `<button type="button" class="sec" data-yt="${esc(YT.chars[c.name])}" data-ytt="${esc(c.name)}: official video">Watch with sound</button>` : ''}<a class="btn sec" href="#characters">All characters</a></div></div>
+      <div class="acts"><button type="button" class="pri" data-a="addteam" data-id="${esc(c.id)}">Add to my team</button>${YT.chars[c.name] ? `<button type="button" class="sec" data-yt="${esc(YT.chars[c.name])}" data-ytt="${esc(c.name)}: official video">Watch with sound</button>` : ''}<a class="btn sec" href="#characters">All characters</a></div></div>
     </section>
     <section class="page">
       <div class="panel"><h2>Base stats</h2><p class="note">Before weapon and artifacts. The level after the slash is the cap after ascending.</p>
@@ -1059,8 +1158,8 @@
   ${quietVideo() ? '' : bgVideo(YT.hero, 'hh-video')}
   <div class="hh-txt">
     <h1 aria-label="See how hard your team really hits.">${'See how hard your team really hits.'.split(' ').map((w, i) => `<span class="w" aria-hidden="true" style="--d:${i}">${w}</span>`).join(' ')}</h1>
-    <p class="lede">Pick four characters and get a DPS estimate right away. Then match levels, weapons and artifacts to your game, and the number changes as you go.</p>
-    <div class="acts"><a class="btn pri" href="#calc">Open the calculator</a><a class="btn sec" href="#characters">Browse characters</a></div>
+    <p class="lede">Pick your characters and get a DPS estimate right away. Match their levels, weapons and artifacts to your game, and the number follows.</p>
+    <div class="acts"><a class="btn pri" href="#calc">Build your team</a><a class="btn sec" href="#characters">Browse characters</a></div>
     <p class="hint">${L ? `${L.chars.length} characters, ${L.weapons.length} weapons and ${L.sets.length} artifact sets, loaded live, so new releases show up on their own.` : 'Loading characters, weapons and artifacts…'}</p>
   </div>
   <div class="stage" id="stage" aria-label="Newest five-star characters" style="--el:${feat[0] ? ELV(feat[0].el) : 'var(--gold)'}">${stage}</div>
@@ -1069,9 +1168,9 @@
 <section class="home-sec reveal">
   <h2>Three steps</h2>
   <ol class="steps">
-    <li><b>Pick your party</b><span>Choose four characters. Their real stats and talents load for you.</span></li>
-    <li><b>Match your builds</b><span>Set levels, weapons and artifacts, or import them from Genshin Optimizer.</span></li>
-    <li><b>Read your DPS</b><span>A rotation is estimated for you, and the number updates the moment you change anything.</span></li>
+    <li><b>Pick your team</b><span>Choose up to four characters. Each one arrives ready to go, so you see a number straight away.</span></li>
+    <li><b>Match your game</b><span>Set each character's level, weapon and artifacts. That's all you need to fill in.</span></li>
+    <li><b>Read your DPS</b><span>Team buffs and attacks are worked out for you, and the number updates with every change.</span></li>
   </ol>
 </section>
 <section class="home-sec reveal">
@@ -1089,7 +1188,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     const ms = filled(); if (!ms.length) { box.hidden = true; return; }
     syncAuto();
     const A = computeAll(), time = Math.max(0.1, num(S.time, 20));
-    box.innerHTML = `<div class="yt"><div class="yt-t"><h2>Your party</h2><p class="hint">Saved in this browser. The DPS updates as soon as you change anything.</p></div>
+    box.innerHTML = `<div class="yt"><div class="yt-t"><h2>Your team</h2><p class="hint">Saved in this browser. The DPS updates as soon as you change anything.</p></div>
       <div class="yt-ics">${ms.map(m => { const c = charOf(m); return `<span class="pic r${c.rank}" title="${esc(c.name)}">${img(c.icon, c.name)}</span>`; }).join('')}</div>
       <p class="yt-dps"><b id="ytdps">0</b><small>team DPS</small></p>
       <a class="btn pri" href="#calc">Continue</a></div>`;
@@ -1140,14 +1239,17 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
 
   // ---------- picker dialog ----------
   let pick = null;
-  function openPicker(kind, i) {
+  function openPicker(kind, i, multi) {
     const dlg = $('#pick');
-    pick = { kind, i };
+    pick = { kind, i, multi: !!multi, first: i };
     Object.assign(filt, { q: '', el: '', wt: '', r: 0 });
     const m = S.team[i], c = charOf(m);
     if (kind === 'weapon' && c) filt.wt = c.weapon;
-    dlg.innerHTML = `<div class="pk"><div class="pkh"><h2>${kind === 'char' ? 'Choose a character' : `Choose a weapon for ${esc(c.name)}`}</h2><button type="button" data-close>Close</button></div>
-      ${kind === 'char' ? filterBar('char') : `<div class="filters"><label class="f search"><span>Search</span><input id="fq" type="search" placeholder="Name" autocomplete="off"></label><div class="chips">${[5, 4, 3].map(r => `<button type="button" class="chip" aria-pressed="false" data-fr="${r}">${r}★</button>`).join('')}</div></div>`}
+    const chips = kind === 'char'
+      ? CEL.map(e => `<button type="button" class="chip" aria-pressed="false" data-fel="${e}"><span class="dot" style="--el:${ELV(e)}"></span>${e}</button>`).join('')
+      : [5, 4, 3].map(r => `<button type="button" class="chip" aria-pressed="false" data-fr="${r}">${r}★</button>`).join('');
+    dlg.innerHTML = `<div class="pk"><div class="pkh"><h2 id="pkt">${kind === 'char' ? (multi ? 'Pick your team' : 'Choose a character') : `Choose a weapon for ${esc(c.name)}`}</h2>${multi ? '<div class="pkteam" id="pkteam" aria-live="polite"></div>' : ''}<button type="button" class="${multi ? 'pri' : ''}" data-close>${multi ? 'Done' : 'Close'}</button></div>
+      <div class="filters"><label class="f search"><span>Search</span><input id="fq" type="search" placeholder="Name" autocomplete="off"></label><div class="chips">${chips}</div></div>
       <div class="${kind === 'char' ? 'cgrid' : 'wgrid'}" id="pgrid"></div></div>`;
     renderPick();
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
@@ -1155,6 +1257,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
   }
   function renderPick() {
     const g = $('#pgrid'); if (!g || !pick) return;
+    const pt = $('#pkteam'); if (pt) pt.innerHTML = S.team.map(m => { const c = charOf(m); return c ? `<span class="pic sm r${c.rank}">${img(c.icon, c.name)}</span>` : '<span class="pic sm empty"></span>'; }).join('') + `<span class="vh">${filled().length} of 4 picked</span>`;
     if (pick.kind === 'char') g.innerHTML = charsGrid(pick);
     else {
       const list = L.weapons.filter(w => w.type === filt.wt && (!filt.q || w.name.toLowerCase().includes(filt.q.toLowerCase())) && (!filt.r || w.rank === filt.r));
@@ -1167,13 +1270,25 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
   }
   function closePicker() { const d = $('#pick'); if (d.close) d.close(); else d.removeAttribute('open'); pick = null; }
   async function choose(id) {
-    if (!pick) return;
-    const { kind, i } = pick; closePicker();
+    if (!pick || pick.busy) return;
+    const p = pick, { kind, i } = p;
+    if (kind === 'char' && p.multi) {
+      p.busy = true; const g = $('#pgrid'); if (g) g.classList.add('busy');
+      await setChar(i, id);
+      S.sel = p.first; p.busy = false; if (g) g.classList.remove('busy');
+      renderCalcParts(); commit();
+      if (pick !== p) return;
+      const next = S.team.findIndex(m => !m.aid);
+      if (next < 0) { closePicker(); return; }
+      p.i = next; filt.q = ''; const q = $('#fq'); if (q) q.value = ''; renderPick();
+      return;
+    }
+    closePicker();
     const m = S.team[i];
     if (kind === 'char') await setChar(i, id);
     else { m.w.id = id; m.w.r = 1; m.fx = Object.fromEntries(Object.entries(m.fx || {}).filter(([k]) => !k.startsWith('w-'))); await ensure(m); const w = WP[id]; if (w) m.w.lv = w.maxCap < 90 ? `${w.maxCap}/${w.maxCap}` : '90/90'; }
     renderCalcParts(); commit();
-    const t = document.querySelector(`.tab[data-slot="${i}"]`); if (t) t.focus({ preventScroll: true });
+    const t = document.querySelector(kind === 'weapon' ? '.wpick' : `.pcard[data-slot="${i}"]`); if (t) t.focus({ preventScroll: true });
   }
   async function setChar(i, id) {
     const m = S.team[i], old = m.aid;
@@ -1187,9 +1302,10 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     if (c) {
       const fiveCrit = L.weapons.find(w => w.type === c.weapon && w.rank === 4 && w.sp === 'cr') || L.weapons.find(w => w.type === c.weapon && w.rank === 4) || L.weapons.find(w => w.type === c.weapon);
       if (fiveCrit) { m.w.id = fiveCrit.id; await ensure(m); }
-      if (D.PROP[c.special] === 'hpP') { m.a.sands = 'hpP'; } else if (D.PROP[c.special] === 'em') { m.a.sands = 'em'; }
+      m.a.sands = { hp: 'hpP', def: 'defP', em: 'em' }[scaleOf(c)] || 'atkP'; // the stat their talents use
+      m.inf = infuses(c);
     }
-    if (S.rot === 'custom' && c) say(`${c.name} has no hits in your own rotation yet. Add some on the Rotation tab, or switch it to Estimated for me.`);
+    if (S.rot === 'custom' && c) say(`${c.name} has no hits in your own rotation yet. Add some under Advanced, or switch it to Worked out for me.`);
     else if (removed) say(`Removed ${removed} rotation rows from the previous character. Undo brings them back.`);
   }
 
@@ -1431,6 +1547,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     return m;
   }
   function openGood() {
+    const free = S.team.findIndex(m => !m.aid); if (free >= 0) S.sel = free;
     const dlg = $('#pick'); pick = { kind: 'good', i: S.sel };
     dlg.innerHTML = `<div class="pk"><div class="pkh"><h2>Pick characters from your file</h2><button type="button" data-close>Done</button></div>
       <p class="note" id="goodhint"></p><div class="cgrid" id="pgrid"></div></div>`;
@@ -1444,35 +1561,13 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     g.innerHTML = GOOD.chars.map((x, k) => `<button type="button" class="ci r${x.c.rank}" data-gpick="${k}" style="--el:${ELV(x.c.el)}"${inTeam.has(x.c.id) ? ' disabled' : ''}><span class="pic r${x.c.rank}">${img(x.c.icon, '')}<span class="dot"></span></span><span class="nm">${esc(x.c.name)}</span><small>Lv. ${esc(x.gc.level)} · C${esc(x.gc.constellation || 0)}${inTeam.has(x.c.id) ? ' · in team' : ''}</small></button>`).join('') || '<p class="note">No characters found in this file.</p>';
   }
 
-  // ---------- sample ----------
-  async function makeSample() {
-    const s = BLANK();
-    const plan = [
-      { aid: '10000023', w: 'The Catch', s1: 'Emblem of Severed Fate', sands: 'er', goblet: 'ele', circlet: 'cr', b: { atk: 1000 } },
-      { aid: '10000032', w: 'Mistsplitter Reforged', s1: 'Noblesse Oblige', sands: 'er', goblet: 'hpP', circlet: 'cr' },
-      { aid: '10000025', w: 'Sacrificial Sword', s1: 'Emblem of Severed Fate', sands: 'atkP', goblet: 'ele', circlet: 'cr' },
-      { aid: '10000043', w: 'Thrilling Tales of Dragon Slayers', s1: 'Viridescent Venerer', sands: 'em', goblet: 'em', circlet: 'em' }
-    ];
-    plan.forEach((p, i) => {
-      const m = s.team[i]; m.aid = p.aid;
-      const w = L.weapons.find(x => x.name.replace(/["“”]/g, '') === p.w); if (w) m.w.id = w.id;
-      const st = L.sets.find(x => x.name === p.s1); if (st) m.a.s1 = st.id;
-      Object.assign(m.a, { sands: p.sands, goblet: p.goblet, circlet: p.circlet });
-      if (p.b) Object.assign(m.b, p.b);
-    });
-    s.enemy.shred.Pyro = 40;
-    S = s; await ensureAll();
-    // The sample uses the estimated rotation, with two typical tweaks on top.
-    const key = (mi, slot, re) => {
-      const m = S.team[mi], c = charOf(m); if (!c) return null;
-      const t = c.talents.find(x => x.slot === slot); if (!t) return null;
-      const e = t.entries.find(x => re.test(x.label)); return e ? `${m.id}|${e.id}` : null;
-    };
-    S.rot = 'auto'; S.ov = {}; S.hits = []; S.field = 'm2'; rotSig = '';
-    const py = key(0, 'bu', /Pyronado/i); if (py) S.ov[py] = { rx: 'vaporize' };
-    const rain = key(2, 'bu', /Sword Rain/i); if (rain) S.ov[rain] = { n: 30 };
-    syncAuto();
+  // Earlier versions started everyone with a sample team. If that's still what's saved, untouched, start empty instead.
+  function isOldSample(s) {
+    const ids = ['10000023', '10000032', '10000025', '10000043'];
+    return s.team.every((m, i) => m.aid === ids[i] && m.lv === '90/90' && m.con === 0 && m.w.r === 1 && m.a.q === 'mid' && m.t.na === 9 && m.t.sk === 9 && m.t.bu === 9)
+      && num(s.team[0].b.atk) === 1000 && num(s.enemy.shred.Pyro) === 40 && s.rot === 'auto' && s.time === 20;
   }
+  const teamName = () => filled().map(m => charOf(m).name).join(', ').slice(0, 40) || 'My team';
 
   // ---------- events ----------
   function tgt(o) {
@@ -1491,7 +1586,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     if (t === 's') return S.enemy.shred;
     if (t === 't') return S;
     if (t === 'R') return S.reso;
-    if (t === 'q') { if (!QB.some(d => d.id === a)) return null; return S.qb[a] || (S.qb[a] = { on: false, to: '', el: '', r: 1 }); }
+    if (t === 'q') { const d = QB.find(x => x.id === a); if (!d) return null; if (!S.qb[a]) { const q = qbState(d); S.qb[a] = { on: q.on, to: '', el: '', r: q.r }; } return S.qb[a]; }
     if (t === 'k') { const h = S.hits.find(x => x.id === a); if (!h) return null; return h.co[b] || (h.co[b] = { on: false, b: 0 }); }
     return null;
   }
@@ -1499,7 +1594,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
   // Adding or reordering rows needs a rotation of your own; the estimate keeps only count and reaction changes.
   function ensureCustom() {
     if (S.rot !== 'auto') return;
-    S.rot = 'custom'; renderEst();
+    S.rot = 'custom'; renderEst(); renderMainAtk();
     say('Switched to your own rotation, starting from the estimate.');
   }
   function apply(el) {
@@ -1524,7 +1619,6 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     const el = e.target;
     if (el.id === 'fq') { filt.q = el.value; if (pick) renderPick(); else refreshGrid(); return; }
     if (!S) return;
-    if (el.id === 'field') { S.field = el.value; update(); save(); commit(); return; }
     if (el.id === 'sheetrx') { sheetRx[S.team[S.sel].id] = el.value; update(); return; }
     if (el.id === 'resall') {
       if (el.value.trim() === '') return;
@@ -1554,6 +1648,10 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
       if (c) S.hits.forEach(h => { if (h.c !== m.id || !h.src) return; const f = findEntry(c, h.src); if (f && f.e.el === 'Physical' && ['na', 'ca', 'plunge'].includes(f.e.cat)) { h.el = effEl(m, f.e); fixHit(h); } });
       renderHits(); update(); save(); commit(); return;
     }
+    if (t === 'ma' && ['s1', 's2', 'mode'].includes(el.dataset.k)) {
+      const m = S.team.find(x => x.id === id); m.fx = Object.fromEntries(Object.entries(m.fx || {}).filter(([k]) => !k.startsWith('s-')));
+      renderQB();
+    }
     if (t === 'q') { renderQB(); const back = document.getElementById(el.id); if (back) back.focus({ preventScroll: true }); update(); save(); commit(); return; }
     if ('r' in el.dataset) {
       if (t === 'h') {
@@ -1562,7 +1660,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
         if (el.dataset.k === 'kind') { if (h.kind === 'lsd') h.el = C.LSD[h.type] ? C.LSD[h.type].el : 'Electro'; if (h.kind === 'lsi') defaultCo(h); if ((h.kind === 'talent' || h.kind === 'lsd') && !h.src && !(h.atk || h.hp || h.def || h.em)) h.atk = 100; }
         if (el.dataset.k === 'type' && h.kind === 'lsi') defaultCo(h);
         fixHit(h); renderHits();
-      } else if (t === 'm' || t === 'mw' || t === 'ma') { renderBuild(); renderSlots(); renderAdders(); renderHits(); }
+      } else if (t === 'm' || t === 'mw' || t === 'ma') { renderBuild(); renderSlots(); renderHits(); }
       else if (t === 'R') enemyHTML();
       const back = document.getElementById(el.id); if (back) back.focus({ preventScroll: true });
     }
@@ -1585,7 +1683,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     if (!el.dataset || !el.dataset.o || !S) return;
     if (apply(el)) update();
     const t = el.dataset.o.split('_')[0];
-    if (t === 'mt') { renderAdders(); renderHits(); update(); }
+    if (t === 'mt') { renderHits(); update(); }
     commit();
   });
   document.addEventListener('toggle', e => {
@@ -1605,7 +1703,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     if (b.dataset.setsel || b.dataset.step) {
       const s = document.getElementById(b.dataset.setsel || b.dataset.step); if (!s) return;
       const v = b.dataset.setsel ? b.dataset.v : String(clamp(+s.value + +b.dataset.d, 1, 10));
-      if (v !== s.value) { s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); }
+      if (v !== s.value) { s.value = v; s.dispatchEvent(new Event(b.dataset.ev || 'change', { bubbles: true })); if (b.dataset.ev) { const n = document.querySelector(`[data-setsel="${b.dataset.setsel}"][data-v="${v}"]`); if (n) n.focus({ preventScroll: true }); } }
       return;
     }
     if (b.dataset.pick) { await choose(b.dataset.pick); return; }
@@ -1617,7 +1715,10 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     if ('redo' in b.dataset) { go(hi + 1); return; }
     if (!S) return;
     if (b.dataset.ctab) { showTab(b.dataset.ctab); return; }
-    if (b.dataset.rot) { S.rot = b.dataset.rot; rotSig = ''; renderEst(); update(); renderHits(); update(); commit(); return; }
+    if (b.dataset.field) { S.field = b.dataset.field; renderMainAtk(); renderQB(); update(); commit(); const n = document.querySelector(`[data-field="${S.field}"]`); if (n) n.focus({ preventScroll: true }); return; }
+    if (b.id === 'gosave') { openSection('saved'); const n = $('#tname'); if (n) n.focus({ preventScroll: true }); return; }
+    if (b.dataset.a === 'addrx') { openSection('adv', 'rot'); return; }
+    if (b.dataset.rot) { S.rot = b.dataset.rot; rotSig = ''; renderEst(); renderMainAtk(); update(); renderHits(); update(); commit(); return; }
     if (b.id === 'addhit') { openAddHit(); return; }
     if (b.id === 'resetov') { S.ov = {}; rotSig = ''; renderEst(); update(); commit(); say('Back to the plain estimate.'); return; }
     if (b.dataset.a === 'tocustom') { ensureCustom(); renderHits(); update(); commit(); return; }
@@ -1627,16 +1728,14 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
       if (open) openRows.add(id); else openRows.delete(id);
       return;
     }
-    if ((b.dataset.addsrc || b.dataset.add) && pick && pick.kind === 'addhit') { ensureCustom(); closePicker(); showTab('rot'); }
+    if ((b.dataset.addsrc || b.dataset.add) && pick && pick.kind === 'addhit') { ensureCustom(); closePicker(); openSection('adv', 'rot'); }
     if (b.dataset.slot !== undefined) {
-      const i = +b.dataset.slot; S.sel = i; save();
-      if (b.classList.contains('pcard')) showTab('build');
-      if (!S.team[i].aid) { openPicker('char', i); return; }
+      const i = +b.dataset.slot;
+      if (!S.team[i].aid) { openPicker('char', i, true); return; }
+      S.sel = i; save();
       document.querySelectorAll('.pcard').forEach(p => { const on = +p.dataset.slot === i; p.classList.toggle('on', on); p.setAttribute('aria-pressed', on); });
-      document.querySelectorAll('.tab').forEach(p => p.setAttribute('aria-selected', +p.dataset.slot === i));
       renderBuild(); update();
-      if (b.classList.contains('pcard') && matchMedia('(max-width: 1099px)').matches) { const ct = $('.ctabs'); if (ct) ct.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' }); }
-      const t = document.querySelector(`.tab[data-slot="${i}"]`); if (t && b.classList.contains('tab')) t.focus({ preventScroll: true });
+      if (matchMedia('(max-width: 1099px)').matches) { const bd = $('#build'); if (bd) bd.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' }); }
       return;
     }
     if (b.dataset.addsrc) {
@@ -1652,6 +1751,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
       S.hits = S.hits.filter(h => !(h.c === old.id && h.src));
       S.team[i] = goodMember(i, x); summoned.add(i);
       await ensure(S.team[i]);
+      const cc = charOf(S.team[i]); if (cc) S.team[i].inf = infuses(cc);
       const next = S.team.findIndex((m, k) => k > i && !m.aid);
       S.sel = next >= 0 ? next : (i + 1) % 4;
       renderGood(); renderCalcParts(); commit();
@@ -1692,7 +1792,6 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
       S.sel = i; save(); location.hash = '#calc'; return;
     }
     if (a === 'resetmv') { const m = S.team[S.sel]; m.a.mv = {}; renderBuild(); update(); commit(); say('Main stats now use 5★ +20 values.'); return; }
-    if (a === 'applymain') { const m = S.team[S.sel]; Object.assign(m.a, { sands: b.dataset.s, goblet: b.dataset.g, circlet: b.dataset.c }); ['sands', 'goblet', 'circlet'].forEach(p => { if (m.a.mv) delete m.a.mv[p]; }); renderBuild(); update(); commit(); say('Main stats updated.'); return; }
     if (a === 'detach') { const h = S.hits.find(x => x.id === id), s = h && hitScale(h); if (!h) return; Object.assign(h, s.sc, { src: '', name: h.name || (s.f ? s.f.e.label : '') }); renderHits(); update(); commit(); return; }
     if (['del', 'dup', 'up', 'down'].includes(a)) {
       const i = S.hits.findIndex(h => h.id === id); if (i < 0) return;
@@ -1705,16 +1804,10 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
       if (next) { const f = document.querySelector(`[data-id="${next.id}"][data-a="${a === 'del' || a === 'dup' ? 'dup' : a}"]:not(:disabled)`); if (f) f.focus({ preventScroll: a !== 'dup' }); }
       return;
     }
-    if (b.id === 'est') {
-      const n = estimate(); S.hits.forEach(h => justAdded.add(h.id)); renderHits(); update(); commit();
-      say(n ? `Built a rough rotation with ${n} rows. The counts are guesses, so adjust them and add reactions. Undo goes back.` : 'Add characters first.');
-      const h = $('#hits'); if (h) h.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-      return;
-    }
-    if (b.id === 'pin') { pin = { dps: lastDps, t: Date.now() }; try { localStorage.setItem(PIN_KEY, JSON.stringify(pin)); } catch (er) { /* fine */ } update(); say('Pinned. Changes now show how much better or worse they are.'); return; }
+    if (b.id === 'pin') { pin = { dps: lastDps, t: Date.now() }; try { localStorage.setItem(PIN_KEY, JSON.stringify(pin)); } catch (er) { /* fine */ } update(); say('Now change something to see how much better or worse it is.'); return; }
     if (b.id === 'unpin') { pin = null; try { localStorage.removeItem(PIN_KEY); } catch (er) { /* fine */ } update(); return; }
     if (b.id === 'savet') {
-      const nm = ($('#tname').value || '').trim() || S.team.filter(m => charOf(m)).map(m => charOf(m).name).join(', ') || 'My team';
+      const nm = ($('#tname').value || '').trim() || teamName();
       const all = loadTeams(); const i = all.findIndex(x => x.name === nm);
       const rec = { name: nm.slice(0, 40), t: Date.now(), s: JSON.parse(JSON.stringify(S)) };
       if (i >= 0) all[i] = rec; else all.unshift(rec);
@@ -1722,19 +1815,22 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
       $('#teams').innerHTML = teamsHTML(); $('#tname').value = ''; say(i >= 0 ? `Updated ${rec.name}.` : `Saved ${rec.name}.`); return;
     }
     if (b.id === 'bestmain') {
-      const out = $('#bestout'); out.textContent = 'Checking all 210 main stat combinations…';
+      b.disabled = true; b.textContent = 'Checking every combination…';
       await new Promise(r => setTimeout(r, 30));
-      const best = bestMains(S.sel), c = charOf(S.team[S.sel]);
-      const nm = k => k === 'ele' ? `${c.el} DMG Bonus` : D.PNAME[k];
-      if (!best || !(best.t > 0)) { out.textContent = 'Add rotation hits first, so there is damage to compare.'; return; }
-      out.innerHTML = best.same ? `Your main stats are already the best for this rotation: ${esc(nm(best.s))} sands, ${esc(nm(best.g))} goblet, ${esc(nm(best.c))} circlet.`
-        : `Best: ${esc(nm(best.s))} sands, ${esc(nm(best.g))} goblet, ${esc(nm(best.c))} circlet, <b>+${(best.gain * 100).toFixed(1)}%</b> team DPS. This counts damage only, so keep an Energy Recharge sands if you need it to burst on time. <button type="button" class="link" data-a="applymain" data-s="${esc(best.s)}" data-g="${esc(best.g)}" data-c="${esc(best.c)}">Use these</button>`;
+      const i = S.sel, m = S.team[i], best = bestMains(i), c = charOf(m);
+      const nm = k => k === 'ele' ? `${c.el} DMG` : k === 'Physical' ? 'Physical DMG' : D.PNAME[k];
+      if (!best || !(best.t > 0)) { renderBuild(); update(); say(`${c.name} deals no damage in this rotation, so there's nothing to compare.`); return; }
+      Object.assign(m.a, { sands: best.s, goblet: best.g, circlet: best.c });
+      ['sands', 'goblet', 'circlet'].forEach(p => { if (m.a.mv) delete m.a.mv[p]; });
+      renderBuild(); update(); commit();
+      const pick3 = `${nm(best.s)}, ${nm(best.g)} and ${nm(best.c)}`;
+      say(best.same || best.gain < 0.0005 ? `You already have the best main stats: ${pick3}.` : `Set to ${pick3}: +${(best.gain * 100).toFixed(1)}% team DPS. Undo goes back.`);
+      const n = $('#bestmain'); if (n) n.focus({ preventScroll: true });
       return;
     }
     if (b.id === 'res10') { ELS.forEach(x => { S.enemy.res[x] = 10; }); enemyHTML(); update(); commit(); return; }
     if (b.id === 'shred0') { ELS.forEach(x => { S.enemy.shred[x] = 0; }); enemyHTML(); update(); commit(); return; }
     if (b.id === 'share') { const code = await encode(S); await copyText(location.origin + location.pathname + '#build=' + code, 'Share link copied. Anyone who opens it sees this exact team.'); return; }
-    if (b.id === 'copy') { await copyText(JSON.stringify(S), 'Build text copied.'); return; }
     if (b.id === 'load') {
       const v = $('#imp').value.trim(); const mm = v.match(/#build=([\w-]+)/);
       if (mm) { await importCode(mm[1]); await render(); return; }
@@ -1743,8 +1839,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
       const s = norm(d); if (!s) { say("That build text is missing its team."); return; }
       S = s; await ensureAll(); commit(); await render(); say('Build loaded. Undo goes back.'); return;
     }
-    if (b.id === 'sample') { await makeSample(); commit(); await render(); say('Sample team loaded. Undo goes back to your build.'); return; }
-    if (b.id === 'clear') { S = BLANK(); commit(); await render(); say('Started empty. Undo goes back.'); return; }
+    if (b.id === 'clear') { S = BLANK(); commit(); await render(); say('Team cleared.'); return; }
   });
   document.addEventListener('keydown', e => {
     if (!(e.ctrlKey || e.metaKey) || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || view !== 'calc') return;
@@ -1752,7 +1847,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     if (k === 'z' && !e.shiftKey) { e.preventDefault(); go(hi - 1); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); go(hi + 1); }
   });
   $('#pick').addEventListener('click', e => { if (e.target === e.currentTarget) closePicker(); });
-  $('#pick').addEventListener('close', () => { pick = null; });
+  $('#pick').addEventListener('close', () => { pick = null; if (S && view === 'calc' && !S.team[S.sel].aid && S.team.some(m => m.aid)) renderCalcParts(); });
   addEventListener('hashchange', onRoute);
   addEventListener('claude:export', e => e.detail && e.detail.setRows && e.detail.setRows('#hits', window.__rows || []));
 
@@ -2028,11 +2123,12 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     const opening = intro();
     let s = null;
     try { s = norm(JSON.parse(localStorage.getItem(STATE_KEY) || 'null')); } catch (e) { /* no saved build */ }
+    if (s && isOldSample(s)) s = null;
     S = s || BLANK();
     view = 'calc';
     await onRoute();
     try {
-      L = await D.loadLists(p => setLoad(0.08 + p * 0.72, p < 1 ? 'Loading characters, weapons and artifacts' : 'Loading your party'));
+      L = await D.loadLists(p => setLoad(0.08 + p * 0.72, p < 1 ? 'Loading characters, weapons and artifacts' : 'Almost ready'));
     } catch (e) {
       hideLoader();
       const v = $('#view');
@@ -2040,7 +2136,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
       $('#retry').addEventListener('click', () => location.reload());
       return;
     }
-    if (!s && !fromLink) await makeSample(); else await ensureAll();
+    await ensureAll();
     hist = [JSON.stringify(S)]; hi = 0;
     setLoad(0.9);
     await render();

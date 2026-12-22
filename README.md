@@ -6,13 +6,14 @@ Built with Claude Code: I set the direction and the design, reviewed every versi
 
 ## Features
 
-- **Calculator:** build a team of four with level, constellation, talent levels, weapon (level and refinement) and artifacts (sets, main stats, substats). Add hits from each character's real talents, pick reactions, and read damage and DPS, which update live as you change anything.
-- **Constellations and weapon passives count:** the calculator reads the text of your unlocked constellations and your weapon's passive at its refinement, and applies the plain bonuses it finds (ATK, HP, DEF, CRIT, Elemental Mastery, DMG Bonus by element or attack type, enemy RES decreases, ATK from Max HP or Energy Recharge). Each one can be switched off on the build page.
-- **Quick DPS estimate:** one button builds a rough rotation for the whole team, which you then refine.
-- **Damage sheet and What to improve:** every talent hit's damage with your build, the next substat roll ranked by DPS gained, and a search over all main-stat combinations.
-- **Team buffs:** one-tap set, weapon and support buffs, using the supports' real stats and talent levels.
+- **Calculator:** tap a slot, pick a character and you have a DPS number. Each character arrives with a suitable weapon and good artifacts; set their level, talents, constellation, weapon and artifacts to match your game and the number follows. Rotation, team buffs and enemy settings are filled in for you and folded away under Advanced.
+- **Constellations and weapon passives count:** the calculator reads the text of your unlocked constellations and your weapon's passive at its refinement, and applies the plain bonuses it finds (ATK, HP, DEF, CRIT, Elemental Mastery, DMG Bonus by element or attack type, enemy RES decreases, ATK from Max HP or Energy Recharge). Each one can be switched off under More options.
+- **Artifact set effects count:** 4-piece effects for the wearer are applied from a hand-written table, with the condition shown next to each one.
+- **A rotation worked out for you:** you only say who stays on the field most. Counts and reactions can be changed hit by hit.
+- **Damage of every hit and What should I upgrade next:** every talent hit's damage with your build, the next substat roll ranked by DPS gained, and a search over all main-stat combinations.
+- **Team buffs switch themselves on** when a support is in the team or someone wears the set, using the supports' real stats and talent levels. The results list every buff that's counted.
 - **Import:** load your real builds from a GOOD file (Genshin Optimizer, Inventory Kamera, Irminsul).
-- **My teams, Pin to compare, share links, undo and redo.**
+- **Saved teams, comparing changes, share links, undo and redo.**
 - **Characters:** every playable character with base stats at every level, talent multipliers for every talent level, passives and constellations. Each page opens with the character's official trailer or demo playing muted as the header intro (111 characters), with a button to watch it with sound; the few launch characters without a wide official video show their splash art.
 - **Weapons:** a page for every weapon with its wish art, stats at every level, passive at R1–R5 with the bonuses the calculator applies, ascension materials and Mora per phase, refinement costs, who can wield it, its story, and one-click equip.
 - **Artifacts:** every set with its 2-piece and 4-piece effects.
@@ -97,6 +98,7 @@ You can also edit `site.json` directly. `videos.hero` is the trailer behind the 
 The character list came from the official channel's Character Demo, Character Teaser and Snezhnaya Trailers playlists, and every entry was checked with YouTube's oEmbed (uploader and title). Background videos fade in only after YouTube reports they're playing, so a blocked or slow video never covers the art underneath. Videos are embedded with YouTube's privacy-enhanced player (`youtube-nocookie.com`) and are never downloaded or re-hosted.
 
 After changing the site's code (not `site.json`), bump the `?v=` numbers on the CSS and script links in `index.html` so visitors' browsers load the new files.
+
 ## Credits
 
 Unofficial fan-made tool, not affiliated with or endorsed by HoYoverse. Genshin Impact, its characters, game images and trailers belong to HoYoverse. Game data and images: Project Amber (gi.yatta.moe). Guide videos belong to their creators.
@@ -112,6 +114,7 @@ The site was built in one long conversation with Claude Code. These were the mai
 
 ### 2. The interface
 - The first UI was hard to work with and had too many options. Simplify it and add proper animation.
+- Later, a second round: visitors found the calculator confusing. Remove the sample team it started with, show only what a player needs to fill in, and work out the rest.
 - Add a separate landing page with character art, and keep the calculator on its own page that updates live as you change things.
 
 ### 3. The loading intro
@@ -143,12 +146,15 @@ This took the most rounds.
 ## Design decisions
 
 - **Constellations and refinements have to matter.** At first, going from C0 to C6 or R1 to R5 barely changed the numbers, because only base stats were counted. Rather than hand-code hundreds of effects, the calculator reads each constellation and weapon passive and applies the bonuses it can read with confidence, each with its own switch. Xiangling with The Catch now goes from 6,603 DPS at C0 R1 to 9,821 at C6 R5.
+- **Ask only what the player knows.** People know their level, weapon and artifacts, not buff uptimes or hit counts. The calculator asks for the first three and works out the rest, then lists the team buffs it counted so nothing is hidden. Reactions stay off until chosen, and the page says so.
 - **The intro shouldn't look like gambling.** A slot reel looked flashy but read as a gacha slot machine, the wrong message for a tool meant to help players. It became a celestial globe and star chart, which fits Genshin's constellations. A frame-rate check showed the earlier jank was the motion design, not performance, so the intro is now one continuous eased shot.
 - **Embed, don't re-host.** Trailers are official videos embedded from YouTube's privacy-enhanced player, and every video was checked against the official Genshin Impact channel. No HoYoverse video is copied onto this site.
 - **An admin page without a server.** The site is static and free to host, so there's no login backend. The admin page edits one file, `site.json`, and commits it through GitHub's API with a fine-grained token limited to this repository. The token stays in the browser and is only sent to GitHub.
 - **Check the math.** Damage follows the game's formula, and results were compared against hand calculations for several characters and weapons. The known gaps are listed below.
+
 ## Honest notes
 
 - The damage formulas were checked against hand calculations and the game's numbers for a few characters and weapons, but there are no automated tests yet.
 - Reading bonuses out of constellation and passive text is a heuristic. It skips anything it can't read with confidence, and assumes effects are active with full stacks.
+- 4-piece set effects assume you use the set as intended, usually with full stacks. Extra hits, reaction-only set bonuses and character passives aren't counted.
 - The site depends on Project Amber for game data; if that site is down, the calculator can't load characters.
