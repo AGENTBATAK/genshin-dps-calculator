@@ -1,10 +1,9 @@
 {
-  "version": "2.3.1",
+  "version": "2.4.0",
   "notes": [
-    "the team slots now always start empty, and your last team is one tap away",
-    "DPS rechecked against a combat simulator, so most teams now read higher",
-    "about 60 more weapon passives count, and new characters start with better builds",
-    "a live 3D meadow on the landing page"
+    "importing a build file now uses your real artifact substats, and finds the Traveler's gear",
+    "Staff of Homa counts its low-HP bonus on Hu Tao",
+    "the results say which characters' numbers are less certain"
   ],
   "maintenance": {
     "on": false,

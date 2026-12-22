@@ -641,8 +641,10 @@
     S.hits.forEach(h => { if (h.kind !== 'talent' && num(h.n) > 0) { const t = h.type.replace(/ \(.*/, ''); if (!used.includes(t)) used.push(t); } });
     if (used.length) it.push(['Reactions', used.join(', ')]);
     const need = rx.length && !S.hits.some(h => h.kind === 'talent' && h.rx !== 'none');
+    const est = filled().map(m => charOf(m).name).filter(n => GR.untested(n)), names = est.length > 1 ? est.slice(0, -1).join(', ') + ' and ' + est[est.length - 1] : est[0];
     return (it.length ? `<h2 class="rh">Counted for you</h2><ul class="cntd">${it.map(([a, b]) => `<li><span>${esc(a)}</span><b>${esc(b)}</b></li>`).join('')}</ul>` : '')
-      + (need ? `<p class="note">${esc(rx.join(' and '))} ${rx.length > 1 ? "aren't" : "isn't"} counted yet, so your real damage may be higher. <button type="button" class="link" data-a="addrx">Choose which hits react</button></p>` : '');
+      + (need ? `<p class="note">${esc(rx.join(' and '))} ${rx.length > 1 ? "aren't" : "isn't"} counted yet, so your real damage may be higher. <button type="button" class="link" data-a="addrx">Choose which hits react</button></p>` : '')
+      + (est.length ? `<p class="note">Less certain: ${esc(names)}. ${est.length > 1 ? 'Their' : 'This character\'s'} attack counts are estimates that haven't been checked against a simulator yet.</p>` : '');
   }
 
   // Party lineup: tall portraits with a light pillar sized to each character's share of team damage.
@@ -1690,50 +1692,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
   }
 
   // ---------- GOOD import (Genshin Optimizer, Inventory Kamera and other scanners) ----------
-  let GOOD = null;
-  function lvFrom(level, asc) {
-    const l = clamp(Math.round(num(level, 90)), 1, 100);
-    if (l > 90) return String(l);
-    let p = Number.isFinite(+asc) ? clamp(Math.round(+asc), 0, 6) : D.CAPS.findIndex(c => l <= c);
-    if (p < 0) p = 6;
-    return `${l}/${D.CAPS[p]}`;
-  }
-  function parseGOOD(d) {
-    if (!d || d.format !== 'GOOD' || !Array.isArray(d.characters)) return null;
-    const byKey = {};
-    L.chars.forEach(c => { if (!String(c.id).includes('-')) byKey[D.goodKey(c.name)] = c; });
-    const chars = d.characters.map(gc => {
-      let c = byKey[gc.key];
-      const tm = String(gc.key || '').match(/^Traveler(Anemo|Geo|Electro|Dendro|Hydro|Pyro|Cryo)$/);
-      if (!c && tm) c = L.chars.find(x => x.id === '10000007-' + tm[1].toLowerCase());
-      return c ? { gc, c } : null;
-    }).filter(Boolean);
-    return { chars, weapons: Array.isArray(d.weapons) ? d.weapons : [], artifacts: Array.isArray(d.artifacts) ? d.artifacts : [], skipped: d.characters.length - chars.length };
-  }
-  function goodMember(i, x) {
-    const { gc, c } = x, m = MEMBER(i);
-    m.aid = c.id; m.lv = lvFrom(gc.level, gc.ascension); m.con = clamp(Math.round(num(gc.constellation)), 0, 6);
-    const tl = gc.talent || {};
-    m.t = { na: clamp(Math.round(num(tl.auto, 1)), 1, 10), sk: clamp(Math.round(num(tl.skill, 1)), 1, 10), bu: clamp(Math.round(num(tl.burst, 1)), 1, 10) };
-    const w = GOOD.weapons.find(y => y.location === gc.key);
-    if (w) { const wl = L.weapons.find(y => D.goodKey(y.name) === w.key); if (wl) { m.w.id = wl.id; m.w.lv = lvFrom(w.level, w.ascension); m.w.r = clamp(Math.round(num(w.refinement, 1)), 1, 5); } }
-    else m.w.id = '';
-    const arts = GOOD.artifacts.filter(a => a.location === gc.key);
-    const n = {}; arts.forEach(a => { n[a.setKey] = (n[a.setKey] || 0) + 1; });
-    const sets = Object.entries(n).filter(([, k]) => k >= 2).sort((a, b) => b[1] - a[1]).map(([k, cnt]) => ({ s: L.sets.find(s => D.goodKey(s.name) === k), cnt })).filter(y => y.s);
-    m.a.s1 = ''; m.a.s2 = '';
-    if (sets[0]) { m.a.s1 = sets[0].s.id; m.a.mode = sets[0].cnt >= 4 ? '4' : '22'; if (m.a.mode === '22' && sets[1]) m.a.s2 = sets[1].s.id; }
-    m.a.sub = Object.fromEntries(SUB_KEYS.map(([k]) => [k, 0])); m.a.mv = {};
-    arts.forEach(a => {
-      const key = D.GOOD_STAT[a.mainStatKey], v = D.mainValue(key, num(a.rarity, 5), num(a.level, 20));
-      if (a.slotKey === 'flower' || a.slotKey === 'plume') m.a.mv[a.slotKey] = v;
-      else if (['sands', 'goblet', 'circlet'].includes(a.slotKey) && key) { m.a[a.slotKey] = a.slotKey === 'goblet' && key === c.el ? 'ele' : key; m.a.mv[a.slotKey] = v; }
-      (a.substats || []).forEach(s => { const k = D.GOOD_STAT[s.key]; if (k && k in m.a.sub) m.a.sub[k] += num(s.value); });
-    });
-    PIECES.forEach(p => { if (!arts.some(a => a.slotKey === p)) m.a.mv[p] = 0; });
-    SUB_KEYS.forEach(([k]) => { m.a.sub[k] = Math.round(m.a.sub[k] * 10) / 10; });
-    return m;
-  }
+  let goodFile = null; // the build file being picked from, read by js/good.js
   function openGood() {
     const free = S.team.findIndex(m => !m.aid); if (free >= 0) S.sel = free;
     const dlg = $('#pick'); pick = { kind: 'good', i: S.sel };
@@ -1743,10 +1702,10 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
   }
   function renderGood() {
-    const g = $('#pgrid'); if (!g || !GOOD) return;
-    $('#goodhint').textContent = `Tap a character to put them in slot ${S.sel + 1}. The next tap fills the next slot.${GOOD.skipped ? ` ${GOOD.skipped} ${GOOD.skipped === 1 ? 'entry' : 'entries'} in the file didn't match a character here.` : ''}`;
+    const g = $('#pgrid'); if (!g || !goodFile) return;
+    $('#goodhint').textContent = `Tap a character to put them in slot ${S.sel + 1}. The next tap fills the next slot.${goodFile.skipped ? ` ${goodFile.skipped} ${goodFile.skipped === 1 ? 'entry' : 'entries'} in the file didn't match a character here.` : ''}`;
     const inTeam = new Set(S.team.map(m => m.aid));
-    g.innerHTML = GOOD.chars.map((x, k) => `<button type="button" class="ci r${x.c.rank}" data-gpick="${k}" style="--el:${ELV(x.c.el)}"${inTeam.has(x.c.id) ? ' disabled' : ''}><span class="pic r${x.c.rank}">${img(x.c.icon, '')}<span class="dot"></span></span><span class="nm">${esc(x.c.name)}</span><small>Lv. ${esc(x.gc.level)} · C${esc(x.gc.constellation || 0)}${inTeam.has(x.c.id) ? ' · in team' : ''}</small></button>`).join('') || '<p class="note">No characters found in this file.</p>';
+    g.innerHTML = goodFile.chars.map((x, k) => `<button type="button" class="ci r${x.c.rank}" data-gpick="${k}" style="--el:${ELV(x.c.el)}"${inTeam.has(x.c.id) ? ' disabled' : ''}><span class="pic r${x.c.rank}">${img(x.c.icon, '')}<span class="dot"></span></span><span class="nm">${esc(x.c.name)}</span><small>Lv. ${esc(x.gc.level)} · C${esc(x.gc.constellation || 0)}${inTeam.has(x.c.id) ? ' · in team' : ''}</small></button>`).join('') || '<p class="note">No characters found in this file.</p>';
   }
 
   // Earlier versions started everyone with a sample team. If that's still what's saved, untouched, start empty instead.
@@ -1858,10 +1817,10 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     if ('r' in el.dataset || el.type === 'checkbox') commit();
   });
   function useGood(d) {
-    const g = parseGOOD(d);
+    const g = GOOD.parse(d, L);
     if (!g) { say("That file isn't in GOOD format."); return; }
     if (!g.chars.length) { say('No characters in that file matched characters here.'); return; }
-    GOOD = g; openGood();
+    goodFile = g; openGood();
     say(`Found ${g.chars.length} characters. Tap the ones you want in your team.`);
   }
   document.addEventListener('change', async e => {
@@ -1935,11 +1894,11 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
       justAdded.add(h.id); S.hits.push(h); renderHits(); update(); commit(); say(`Added ${f.e.label}${h.rx !== 'none' ? ' (' + h.rx + ')' : ''} to the rotation.`);
       return;
     }
-    if (b.dataset.gpick !== undefined && GOOD) {
-      const x = GOOD.chars[+b.dataset.gpick]; if (!x) return;
+    if (b.dataset.gpick !== undefined && goodFile) {
+      const x = goodFile.chars[+b.dataset.gpick]; if (!x) return;
       const i = S.sel, old = S.team[i];
       S.hits = S.hits.filter(h => !(h.c === old.id && h.src));
-      S.team[i] = goodMember(i, x); summoned.add(i);
+      S.team[i] = GOOD.member(MEMBER(i), x, goodFile, L); summoned.add(i);
       await ensure(S.team[i]);
       const cc = charOf(S.team[i]); if (cc) S.team[i].inf = infuses(cc);
       const next = S.team.findIndex((m, k) => k > i && !m.aid);

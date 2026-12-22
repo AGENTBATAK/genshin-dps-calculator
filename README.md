@@ -35,13 +35,23 @@ Character, weapon and artifact data and images load live from [Project Amber](ht
 | `css/style.css` | All site styles |
 | `css/loader.css` | The loading intro and character reveal |
 | `js/calc.js` | Damage formulas (pure functions) |
+| `js/good.js` | Reads build files from Genshin Optimizer and scanners |
 | `js/rotations.js` | The 20-second rotation, usual set and main stats of every character |
 | `js/data.js` | Loads and parses data from Project Amber, computes stats from growth curves, and reads effects out of constellation and passive text |
 | `js/app.js` | Views, state, saving, share links, videos, maintenance and update checks |
 | `js/weapons.js` | Weapon passives that need more than their text to read, and each character's default 4★ weapon |
 | `js/home3d.js` | The 3D meadow behind the landing page |
 | `js/intro3d.js` | The 3D loading intro (three.js, loaded from a CDN) |
+| `tests/` | Tests, run on every pull request by `.github/workflows/tests.yml` |
 | `PROMPTS.md` | Every prompt used to build the site, and what each one changed |
+
+## Tests
+
+With [Node.js](https://nodejs.org/) installed (no packages needed):
+
+```powershell
+node --test tests/*.test.js
+```
 
 ## Run it on your computer
 
@@ -159,8 +169,8 @@ This took the most rounds.
 
 ## Honest notes
 
-- The damage formulas were checked against hand calculations and the game's numbers for a few characters and weapons, but there are no automated tests yet.
+- Automated tests cover the damage formulas, build-file import, the hand-written data and `site.json`. Whole-team DPS is still compared with the simulator by hand.
 - Reading bonuses out of constellation and passive text is a heuristic. It skips anything it can't read with confidence, and assumes effects are active with full stacks.
-- Rotations are estimates. They were tuned on 306 teams from [gcsim](https://gcsim.app/), then checked on 130 teams that weren't used for tuning, with the same builds copied in: the median result is 94% of the simulated DPS, and half of the teams land between 82% and 106%. gcsim has little on the newest Snezhnaya characters, so their hit timings are my least certain estimates. Use it to compare builds and teams, not as an exact in-game number.
+- Rotations are estimates. They were tuned on 306 teams from [gcsim](https://gcsim.app/), then checked on 130 teams that weren't used for tuning, with the same builds copied in: the median result is 94% of the simulated DPS, and half of the teams land between 82% and 106%. gcsim has little on the newest Snezhnaya characters, so their hit timings are my least certain estimates, and the results say so when one of them is in the team. Use it to compare builds and teams, not as an exact in-game number.
 - 4-piece set effects assume you use the set as intended, usually with full stacks. The main damage passives count, but some smaller extra hits don't.
 - The site depends on Project Amber for game data; if that site is down, the calculator can't load characters.

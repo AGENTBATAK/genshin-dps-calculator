@@ -60,6 +60,7 @@
     'Silvershower Heartstrings': { fx: [['hpP', 3, 1, 'three stacks']] },
     'Song of Stillness': { fx: [['all', 1, 1, 'after being healed']] },
     'Splendor of Tranquil Waters': { fx: [['skill', 1, 3, 'three stacks'], ['hpP', 2, 2, 'two stacks']] },
+    'Staff of Homa': { fx: (x, c) => [['hpP', 1, 1], ['conv:hp', 2, 1], ...(c && c.name === 'Hu Tao' ? [['conv:hp', 4, 1, 'below 50% HP']] : [])] },
     'Staff of the Scarlet Sands': { fx: [['conv:em', 1, 1, ''], ['conv:em', 2, 3, 'three stacks']] },
     'The Alley Flash': { fx: [['all', 1, 1, 'while not taking damage']] },
     'The Black Sword': { fx: [['na', 1, 1], ['ca', 1, 1]] },

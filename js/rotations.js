@@ -182,6 +182,8 @@
   // Characters whose passive turns a reaction into its Lunar or Stellar form for the whole team.
   const LUNAR = { lc: ['Ineffa', 'Flins', 'Columbina'], lb: ['Lauma', 'Nefer', 'Columbina'], lz: ['Zibai', 'Linnea', 'Columbina'] };
   const STELLAR = { sc: ['Anastasya', 'Danica', 'Mitya', 'Odette', 'Sandrone', 'Traveler (Cryo)'], ss: ['Anastasya', 'Vesna', 'Odette', 'Sandrone', 'Traveler (Cryo)'] };
+  // Characters whose hit counts haven't been checked against simulator teams. The results say so when one is in the team.
+  const UNTESTED = ['Anastasya', 'Danica', 'Mitya', 'Valeriy', 'Vesna', 'Vodyanitsa', 'Alyosha', 'Odette', 'Sandrone', 'Lohen', 'Linnea', 'Illuga', 'Zibai', 'Nefer', 'Iansan', 'Kachina', 'Traveler (Cryo)'];
   const key = name => String(name).replace(/^(?:Aether|Lumine) \(/, 'Traveler (');
-  window.GR = { R, LUNAR, STELLAR, key, get: name => R[key(name)] || null, norm: l => l.replace(/ ?DMG ?/g, ' ').replace(/\s+:/g, ':').replace(/\s+/g, ' ').trim() };
+  window.GR = { R, LUNAR, STELLAR, key, untested: name => !R[key(name)] || UNTESTED.includes(key(name)), get: name => R[key(name)] || null, norm: l => l.replace(/ ?DMG ?/g, ' ').replace(/\s+:/g, ':').replace(/\s+/g, ' ').trim() };
 })();
