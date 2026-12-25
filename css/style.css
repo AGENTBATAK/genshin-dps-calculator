@@ -779,3 +779,17 @@ body.in-maint{overflow:hidden}
   .home-hero.lit{min-height:0}
   .h3d::after{background:linear-gradient(rgba(8,12,26,.6),rgba(8,12,26,.34) 45%,transparent 62%)}
 }
+
+/* ---------- two teams side by side ---------- */
+#vsd{width:min(820px,calc(100% - 24px))}
+.vs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.vsc{display:grid;gap:10px;align-content:start;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--field)}
+.vsc.win{border-color:var(--trim)}
+.vsc .big{margin:4px 0 0;font-size:clamp(26px,6vw,40px);line-height:1.1}
+.vsg{margin:0;font-size:14px}
+.vsm{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.vsm li{display:flex;gap:10px;align-items:flex-start}
+.vst{flex:1;min-width:0;display:grid;gap:4px}
+.vst small{overflow-wrap:anywhere}
+.vsl{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;font-size:14px}
+@media (max-width:560px){.vsc{padding:10px}.vsm .pic{display:none}}

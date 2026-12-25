@@ -47,3 +47,8 @@ test('Hyperbloom ignores ATK, DEF and CRIT', () => {
 test('a hit with nobody to deal it warns instead of guessing', () => {
   const r = GC.hit(talent({ c: 'gone' }), { atk: 100 }, [], enemy()); assert.equal(r.avg, 0); assert.ok(r.warn);
 });
+test('a Lunar hit: flat damage from DEF is added after the reaction bonus', () => {
+  const h = { kind: 'lsd', type: 'Lunar-Crystallize', c: 'a', el: 'Geo', bm: 100, bb: 14, rxb: 0, rf: 0, elev: 0, cr: 0, cd: 0 }, st = { el: 'Geo', def: 3000, cr: 0, dmg: {} };
+  const plain = 1.6 * 3000 * 2 * 1.14 * 0.9; // 200% DEF, 10% RES, no CRIT, enemy DEF ignored
+  near(run(h, st, {}, { def: 200 }).avg, plain); near(run({ ...h, rfs: 60 }, st, {}, { def: 200 }).avg, plain + 0.6 * 3000 * 0.9);
+});

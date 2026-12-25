@@ -14,7 +14,7 @@ test('every rotation is well formed', () => {
   }
 });
 test('characters without a checked rotation are marked', () => {
-  assert.ok(GR.untested('Odette')); assert.ok(GR.untested('Lumine (Cryo)')); assert.ok(GR.untested('Somebody New')); assert.ok(!GR.untested('Hu Tao'));
+  assert.ok(GR.untested('Danica')); assert.ok(!GR.untested('Lumine (Cryo)')); assert.ok(GR.untested('Somebody New')); assert.ok(!GR.untested('Hu Tao'));
 });
 test('refinements follow how each weapon is obtained', () => {
   const r = (name, rank) => GW.refine({ name, rank });
@@ -37,4 +37,8 @@ test('every file the pages load exists, and no inline scripts slip past the secu
 test('the import map still matches the hash in the security policy', () => {
   const html = read('index.html').replace(/\r\n/g, '\n'), map = html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1];
   const hash = require('node:crypto').createHash('sha256').update(map).digest('base64'); assert.ok(html.includes(`'sha256-${hash}'`), 'update the hash in index.html');
+});
+test('base damage bonuses of Lunar and Stellar reactions add up', () => {
+  assert.equal(GR.base('Stellar-Conduct', ['Odette', 'Sandrone']), 28); assert.equal(GR.base('Stellar Swirl (Lv. 1)', ['Odette', 'Traveler (Cryo)']), 21);
+  assert.equal(GR.base('Lunar-Crystallize', ['Zibai', 'Columbina']), 21); assert.equal(GR.base('Lunar-Charged', ['Zibai']), 0); assert.equal(GR.base('Overloaded', ['Odette']), 0);
 });

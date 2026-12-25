@@ -130,7 +130,7 @@
     } else {
       const t = LSD[h.type];
       const k = h.type === 'Stellar-Conduct' ? (h.rec >= 1 ? 1.4 + 0.05 * Math.min(Math.floor(h.rec), 12) : 1) : t.k;
-      const nc = (k * base * h.bm / 100 * (1 + h.bb / 100) * (1 + emLS(f.em) + rxd(f, h.type) + h.rxb / 100) + h.rf + at(f.rfl, h.type)) * (1 + h.elev / 100) * res(el);
+      const nc = (k * base * h.bm / 100 * (1 + h.bb / 100) * (1 + emLS(f.em) + rxd(f, h.type) + h.rxb / 100) + h.rf + num(h.rfs) / 100 * f.def + at(f.rfl, h.type)) * (1 + h.elev / 100) * res(el);
       r = crit(nc, f.cr + at(f.rcr, h.type) + h.cr / 100, f.cd + at(f.rcd, h.type) + h.cd / 100);
     }
     r.el = el; r.per = { [m.id]: r.avg };
