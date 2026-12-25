@@ -27,6 +27,9 @@ test('site.json is complete and every video ID is valid', () => {
   const s = JSON.parse(read('site.json')); assert.match(s.version, /^\d+\.\d+\.\d+$/); assert.ok(s.notes.length); assert.equal(typeof s.maintenance.on, 'boolean');
   [s.videos.hero, ...s.videos.gallery.map(v => v.id), ...Object.values(s.videos.characters)].forEach(id => assert.match(id, /^[\w-]{11}$/));
 });
+test('the featured pair are two characters with a video', () => {
+  const v = JSON.parse(read('site.json')).videos; assert.equal(v.duo.length, 2); v.duo.forEach(d => { assert.ok(v.characters[d.name], d.name); assert.ok(Number.isInteger(d.start) && d.start >= 0); });
+});
 test('every file the pages load exists, and no inline scripts slip past the security policy', () => {
   for (const page of ['index.html', 'admin.html']) {
     const html = read(page);

@@ -77,3 +77,4 @@ This part took the most rounds. After each one I reviewed the result and gave sp
 | 42 | Make sure the team slots are empty whenever the site opens. | The calculator always opens with four empty slots, with a button to bring back the last team. |
 | 43 | Choose the next goal yourself and keep improving the site in rounds. | An audit first, then fixes for what it found: a build import that ignored real substats, 24 automated tests on every pull request, a note on less certain numbers, and a preview card for shared links. |
 | 44 | Build the next version from the to-do list. | Six of the newest characters checked against simulator teams, with missing team bonuses added; an opening that plays once a day; and a side-by-side team comparison. |
+| 45 | Feature Zhongli and Neuvillette using their official YouTube videos. | A split feature on the landing page with both official character videos playing, and a setting on the admin page to change the pair. |

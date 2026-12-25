@@ -1,9 +1,7 @@
 {
-  "version": "2.5.0",
+  "version": "2.6.0",
   "notes": [
-    "compare two teams side by side",
-    "the opening plays once a day, and shared links open straight away",
-    "Sandrone, Zibai, Odette and Lunar teams count bonuses that were missing"
+    "Zhongli and Neuvillette share the landing page, with their official videos playing"
   ],
   "maintenance": {
     "on": false,
@@ -12,6 +10,16 @@
   },
   "videos": {
     "hero": "v-8PXQzDsRg",
+    "duo": [
+      {
+        "name": "Zhongli",
+        "start": 24
+      },
+      {
+        "name": "Neuvillette",
+        "start": 46
+      }
+    ],
     "gallery": [
       {
         "id": "v-8PXQzDsRg",

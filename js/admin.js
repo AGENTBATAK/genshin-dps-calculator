@@ -17,7 +17,7 @@
   let cfg = null, sha = null, saved = '';
   const S = () => ({
     version: cfg.version, notes: cfg.notes, maintenance: cfg.maintenance,
-    videos: { hero: cfg.hero, gallery: cfg.gallery.filter(g => isId(g.id)), characters: Object.fromEntries(cfg.chars.filter(c => c.name.trim() && isId(c.id)).map(c => [c.name.trim(), c.id]).sort((a, b) => a[0].localeCompare(b[0]))) },
+    videos: { hero: cfg.hero, duo: cfg.duo.filter(d => d.name.trim()).map(d => ({ name: d.name.trim(), start: Math.max(0, Math.floor(+d.start) || 0) })), gallery: cfg.gallery.filter(g => isId(g.id)), characters: Object.fromEntries(cfg.chars.filter(c => c.name.trim() && isId(c.id)).map(c => [c.name.trim(), c.id]).sort((a, b) => a[0].localeCompare(b[0]))) },
     endgame: cfg.endgame.map(g => ({ title: g.title, search: g.search, videos: g.videos.filter(v => isId(v.id)) }))
   });
   const json = () => JSON.stringify(S(), null, 2) + '\n';
@@ -28,6 +28,7 @@
       version: String(j.version || '1.0.0'), notes: Array.isArray(j.notes) ? j.notes.map(String) : [],
       maintenance: { on: !!mt.on, message: String(mt.message || ''), until: String(mt.until || '') },
       hero: isId(v.hero) ? v.hero : '',
+      duo: [0, 1].map(i => { const d = (Array.isArray(v.duo) ? v.duo : [])[i] || {}; return { name: String(d.name || ''), start: d.start || 0 }; }),
       gallery: (Array.isArray(v.gallery) ? v.gallery : []).map(g => ({ id: g.id || '', title: g.title || '' })),
       chars: Object.entries(v.characters || {}).map(([name, id]) => ({ name, id })),
       endgame: (Array.isArray(j.endgame) ? j.endgame : []).map(g => ({ title: g.title || '', search: g.search || '', videos: (g.videos || []).map(x => ({ id: x.id || '', title: x.title || '', by: x.by || '' })) }))
@@ -53,6 +54,7 @@
     $('#mt-until').value = cfg.maintenance.until ? toLocalInput(cfg.maintenance.until) : '';
     $('#ver').value = cfg.version; $('#notes').value = cfg.notes.join('\n');
     $('#hero').innerHTML = vidField(cfg.hero, 'hero', 'Video link or ID');
+    $('#duo').innerHTML = ['Left', 'Right'].map((l, i) => `<label class="f"><span>${l} character</span><input data-k="duo.${i}.name" value="${esc(cfg.duo[i].name)}" list="charnames"></label><label class="f"><span>${l} video starts at (seconds)</span><input type="number" min="0" data-k="duo.${i}.start" value="${esc(cfg.duo[i].start)}"></label>`).join('');
     $('#gallery').innerHTML = cfg.gallery.map((g, i) => `<div class="ad-item">${vidField(g.id, `gallery.${i}.id`, 'Video')}<label class="f"><span>Title</span><input data-k="gallery.${i}.title" value="${esc(g.title)}"></label>
       <div class="ad-ops"><button type="button" class="sec sm" data-move="gallery.${i}.-1" aria-label="Move up">↑</button><button type="button" class="sec sm" data-move="gallery.${i}.1" aria-label="Move down">↓</button><button type="button" class="sec sm" data-del="gallery.${i}">Remove</button></div></div>`).join('') || '<p class="note">No trailers yet.</p>';
     renderChars();

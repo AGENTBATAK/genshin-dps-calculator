@@ -21,6 +21,7 @@ Built with Claude Code: I set the direction and the design, reviewed every versi
 - **3D landing page:** a meadow at dusk under a great tree, with grass and leaves moving in the wind, glowing flowers and fireflies in the featured character's element colour, light shafts, drifting petals and bloom. It's all generated in code with three.js, with no models or textures to download. It draws only while it's on screen, lowers its own detail on slow devices, and holds still for anyone who prefers reduced motion.
 - **3D loading intro:** a gold celestial globe, an astrolabe ring of the seven official element emblems, the chosen element's star chart, and a dive into its light where a random 5★ character is revealed. Built with three.js; a 2D version runs where WebGL isn't available, it plays once a day on the landing page, shared links and direct links skip it, and it's skipped for anyone who prefers reduced motion.
 - **Official trailers:** the landing page has a gallery of official trailers, and plays the latest version trailer behind the headline where the 3D scene isn't available, all embedded from the official Genshin Impact YouTube channel.
+- **Featured pair:** Zhongli and Neuvillette split the landing page on a slant, each with their official character video playing muted. Point at one and that side widens; the videos load only while the feature is on screen, and splash art shows for anyone who prefers reduced motion.
 - **Endgame guides:** Spiral Abyss and Stygian Onslaught videos in the footer, with links to the newest guides on YouTube.
 - **Admin page:** change videos and guides, start or end maintenance and announce versions from `admin.html` (see below).
 
@@ -96,7 +97,7 @@ Everything you'll want to change later lives in `site.json`, and `admin.html` is
 
 - **Start or end maintenance** with one button each. Add a message and a "back at" time; visitors see the maintenance screen with a countdown within about a minute, and it lifts the same way.
 - **Announce a new version:** press **Next version**, write what's new (one line each) and save. Anyone with the site open gets "Version … is ready. Refresh to update.", and returning visitors see the notes once.
-- **Change the landing trailer, the trailer gallery, each character's intro video and the endgame guides.** Paste any YouTube link; the page pulls out the video ID and shows its thumbnail, and refuses to save a link it can't read.
+- **Change the landing trailer, the featured pair, the trailer gallery, each character's intro video and the endgame guides.** Paste any YouTube link; the page pulls out the video ID and shows its thumbnail, and refuses to save a link it can't read.
 
 **Save to GitHub** commits `site.json` to your repository, and GitHub Pages republishes the site in about a minute. If `site.json` changed on GitHub since you loaded it, the page asks before overwriting. Without a token you can still edit and press **Download site.json**, then upload that file to the repository yourself.
 

@@ -1223,6 +1223,7 @@
       ['DBgFuu5Lrww', 'Character trailer: Vesna, "Spring Morning Dance"'],
       ['6gFCnMLSw-Y', 'Version 7.2 "Hour of Ruin" trailer']
     ],
+    duo: [{ name: 'Zhongli', start: 24 }, { name: 'Neuvillette', start: 46 }],   // the split feature on the landing page, and the second each video starts at
     // each character's official trailer or demo, played as the intro on their page. Taken from the official channel's
     // Character Demo, Character Teaser and Snezhnaya Trailers playlists and checked with oEmbed (uploader and title).
     // Launch characters without a wide official video keep their splash art.
@@ -1234,12 +1235,12 @@
     { title: 'Stygian Onslaught', q: 'genshin impact stygian onslaught', vids: [['CAoqzr9gxeU', '7.2 Dire Stygian Onslaught', 'Mayaona'], ['tmjCi0NRQPk', 'C0R1 Dire, 7.2 Stygian Onslaught', 'San']] }
   ];
   const ytThumb = id => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
-  const ytEmbed = (id, bg) => `https://www.youtube-nocookie.com/embed/${id}?` + (bg
-    ? `autoplay=1&mute=1&loop=1&playlist=${id}&controls=0&disablekb=1&fs=0&iv_load_policy=3&modestbranding=1&playsinline=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`
+  const ytEmbed = (id, bg, start) => `https://www.youtube-nocookie.com/embed/${id}?` + (bg
+    ? `autoplay=1&mute=1&loop=1&playlist=${id}&controls=0&disablekb=1&fs=0&iv_load_policy=3&modestbranding=1&playsinline=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(location.origin)}${start ? `&start=${start}` : ''}`
     : 'autoplay=1&rel=0&modestbranding=1&playsinline=1');
   // A muted background video, shown only once YouTube reports it's playing (plus a moment for its title overlay to
   // clear), so a blocked or slow video never covers what's underneath.
-  const bgVideo = (id, cls) => `<div class="ytwrap ${cls}" aria-hidden="true"><iframe class="ytbg" src="${ytEmbed(id, true)}" title="" tabindex="-1" allow="autoplay; encrypted-media"></iframe></div>`;
+  const bgVideo = (id, cls, start) => `<div class="ytwrap ${cls}" aria-hidden="true"><iframe class="ytbg" src="${ytEmbed(id, true, start)}" title="" tabindex="-1" allow="autoplay; encrypted-media"></iframe></div>`;
   addEventListener('message', e => {
     if (!/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin)) return;
     let d; try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (er) { return; }
@@ -1264,6 +1265,24 @@
         <div class="vrow">${g.vids.map(v => vidCard(v[0], v[1], v[2])).join('')}</div></div>`).join('')}</div>`;
   }
 
+  // Two characters side by side on the landing page, each with their official video playing muted behind them.
+  function duoHTML() {
+    const cs = L ? YT.duo.map(d => L.chars.find(c => c.name === d.name)).filter(c => c && YT.chars[c.name]) : [];
+    if (cs.length !== 2) return '';
+    return `<section class="duo" aria-label="${esc(cs[0].name)} and ${esc(cs[1].name)}">${cs.map((c, i) => `<article class="duo-p ${i ? 'b' : 'a'}" style="--el:${ELV(c.el)}">
+      <div class="duo-art" data-duo="${esc(YT.chars[c.name])}" data-start="${YT.duo[i].start}">${img(splashOf(c), '')}</div>
+      <div class="duo-t"><span class="tag el"><span class="dot"></span>${esc(c.el)}</span><h2>${esc(c.name)}</h2>
+        <div class="acts"><button type="button" class="pri" data-yt="${esc(YT.chars[c.name])}" data-ytt="${esc(c.name)}: official character video">Watch with sound</button><button type="button" class="sec" data-a="addteam" data-id="${esc(c.id)}">Add to my team</button></div></div>
+    </article>`).join('')}<span class="duo-seam" aria-hidden="true" style="--ea:${ELV(cs[0].el)};--eb:${ELV(cs[1].el)}"></span></section>`;
+  }
+  // The videos load when the feature comes into view and stop when it leaves, so they never play unseen.
+  const duoWatch = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
+    const box = e.target, v = box.querySelector('.ytwrap');
+    if (e.isIntersecting && !v && !quietVideo()) box.insertAdjacentHTML('beforeend', bgVideo(box.dataset.duo, 'duo-video', +box.dataset.start));
+    else if (!e.isIntersecting && v) v.remove();
+  }), { threshold: 0.15 }) : null;
+  const startDuo = () => { if (duoWatch) { duoWatch.disconnect(); document.querySelectorAll('[data-duo]').forEach(b => duoWatch.observe(b)); } };
+
   function homeHTML() {
     const feat = L ? L.chars.filter(c => c.rank === 5 && plain(c)).slice(0, 6) : [];
     const newest = L ? L.chars.filter(plain).slice(0, 8) : [];
@@ -1287,6 +1306,7 @@
   <div class="stage" id="stage" aria-label="Newest five-star characters" style="--el:${feat[0] ? ELV(feat[0].el) : 'var(--gold)'}">${stage}</div>
 </section>
 <section class="home-sec reveal" id="yourteam" hidden></section>
+${duoHTML()}
 <section class="home-sec reveal">
   <h2>Three steps</h2>
   <ol class="steps">
@@ -1472,7 +1492,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     if (view === 'home') {
       await swap(() => { nav(); v.innerHTML = homeHTML(); });
       document.title = 'Genshin DPS Calculator';
-      startScene(); startShow(); observeReveals(); fillYourTeam(); return;
+      startScene(); startShow(); observeReveals(); startDuo(); fillYourTeam(); return;
     }
     if (view === 'about') { await swap(() => { nav(); v.innerHTML = aboutHTML(); }); document.title = 'How it works · Genshin DPS Calculator'; return; }
     if (!L) { nav(); v.innerHTML = loadingHTML(); return; }
@@ -2283,6 +2303,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     const v = cfg.videos || {};
     if (isId(v.hero)) YT.hero = v.hero;
     if (Array.isArray(v.gallery)) { const g = v.gallery.filter(x => x && isId(x.id)).map(x => [x.id, String(x.title || '')]); if (g.length) YT.gallery = g; }
+    if (Array.isArray(v.duo)) YT.duo = v.duo.filter(d => d && d.name).slice(0, 2).map(d => ({ name: String(d.name), start: Math.max(0, Math.floor(+d.start) || 0) }));
     if (v.characters && typeof v.characters === 'object') { const c = {}; for (const k in v.characters) if (isId(v.characters[k])) c[k] = v.characters[k]; YT.chars = c; }
     if (Array.isArray(cfg.endgame)) {
       const eg = cfg.endgame.filter(g => g && g.title).map(g => ({ title: String(g.title), q: String(g.search || g.title), vids: (Array.isArray(g.videos) ? g.videos : []).filter(x => x && isId(x.id)).map(x => [x.id, String(x.title || ''), String(x.by || '')]) }));
