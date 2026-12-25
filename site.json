@@ -1,6 +1,7 @@
 {
-  "version": "2.8.0",
+  "version": "2.9.0",
   "notes": [
+    "damage numbers reworked: about 80 characters and 45 missing team buffs corrected",
     "artifact sets have photos, their effects and a best-first list for your character",
     "a dictionary explains 77 Genshin words, and search finds anything on the site",
     "Zhongli and Neuvillette share the landing page in 3D, with their official videos"

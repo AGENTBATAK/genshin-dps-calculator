@@ -51,3 +51,16 @@ test('base damage bonuses of Lunar and Stellar reactions add up', () => {
   assert.equal(GR.base('Stellar-Conduct', ['Odette', 'Sandrone']), 28); assert.equal(GR.base('Stellar Swirl (Lv. 1)', ['Odette', 'Traveler (Cryo)']), 21);
   assert.equal(GR.base('Lunar-Crystallize', ['Zibai', 'Columbina']), 21); assert.equal(GR.base('Lunar-Charged', ['Zibai']), 0); assert.equal(GR.base('Overloaded', ['Odette']), 0);
 });
+test('a talent line that names its stat once uses it for every value', () => {
+  const { GD } = load('calc.js', 'data.js'), promote = { 1: { description: ['1-Hit DMG|{param1:P}'], params: [1] } };
+  const sk = { 1: { description: ['Sword Dance/Whirling Steps 1-Hit DMG|{param1:F2P}/{param2:F2P} Max HP'], params: [0.05, 0.06] } };
+  const t = GD.parseTalents({ talent: { 0: { type: 0, name: 'a', promote }, 1: { type: 0, name: 'b', promote: sk } } }, 'Hydro', 'WEAPON_SWORD_ONE_HAND')[1];
+  assert.equal(JSON.stringify(t.entries.map(e => { const s = GD.entryScale(t, e, 1); return [Math.round(s.atk), Math.round(s.hp)]; })), '[[0,5],[0,6]]');
+});
+test('constellations raise the right talent even when its name has full stops', () => {
+  const { GD } = load('calc.js', 'data.js'), d = { constellation: { 2: { description: 'x' }, 4: { description: 'Increases the Level of Formule Phenomenale: Q.E.D. by 3.' } } };
+  assert.equal(GD.consBoost(d, [{ slot: 'bu', name: 'Formule Phenomenale: Q.E.D.' }]).c5, 'bu');
+});
+test('the character who attacks most is picked over supports', () => {
+  assert.ok(GR.field('Raiden Shogun') > GR.field('Bennett')); assert.ok(GR.field('Hu Tao') > GR.field('Zhongli')); assert.ok(GR.field('Diluc') > GR.field('Raiden Shogun')); assert.equal(GR.field('Xingqiu'), 0);
+});

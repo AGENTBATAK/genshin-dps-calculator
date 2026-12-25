@@ -116,7 +116,7 @@
   <div class="sh"><div><h1>How it works</h1><p>Everything is calculated in your browser with the game's published damage formulas. Percentages are used as decimals, so 46.6% is 0.466.</p></div></div>
   <div class="notes">
     <div><h3>Using it</h3><p>Tap a slot and pick a character. They arrive at level 90 with talents at 9, a suitable 4★ weapon and great artifacts (about 30 good rolls), so you see a number straight away. 4★ characters start at C6 and 5★ characters at C0. Then set their level, talents, constellation, weapon and artifacts to match your game.</p><p>That's all you need. Everything under Advanced is filled in for you. New to the words? The <a href="#dictionary">Dictionary</a> explains them, and so does the ? on each card.</p></div>
-    <div><h3>How attacks are worked out</h3><p>Every character has their own 20-second rotation: which hits land, how often, and what changes when they stay on the field or when the team sets off a certain reaction. The counts were checked against 130 teams from the <a href="https://gcsim.app/">gcsim</a> simulator that weren't used to set them: with the same builds, half of them land between 82% and 106% of the simulated DPS. The newest Snezhnaya characters are the least certain. Change any count under Advanced, Rotation.</p><p>Reactions count by themselves when your team can set them off, including Vaporize, Melt, Aggravate, Spread, Swirl, Hyperbloom, Lunar and Stellar reactions. Only a share of the hits react, and you can change that share too.</p></div>
+    <div><h3>How attacks are worked out</h3><p>Every character has their own 20-second rotation: which hits land, how often, and what changes when they stay on the field or when the team sets off a certain reaction. The counts come from 586 teams in the <a href="https://gcsim.app/">gcsim</a> simulator, and were then checked on 131 other teams: with the same builds, 81% of those land within 20% of the simulated DPS. The newest Snezhnaya characters are the least certain. Change any count under Advanced, Rotation.</p><p>Reactions count by themselves when your team can set them off, including Vaporize, Melt, Aggravate, Spread, Swirl, Hyperbloom, Lunar and Stellar reactions. Only a share of the hits react, and you can change that share too.</p></div>
     <div><h3>Team buffs</h3><p>Buffs from supports such as Bennett, Furina, Kazuha, Nahida, Zhongli, Xilonen and Citlali use that character's real stats and switch on when they're in your team. So do team-wide set effects such as Noblesse Oblige and Viridescent Venerer when someone wears them. The results list every buff that's counted, and you can untick any under Advanced, Team buffs.</p></div>
     <div><h3>Artifact sets, constellations and weapons</h3><p>4-piece set effects, plain bonuses from unlocked constellations and the weapon's passive at its refinement all count. They're assumed to be active, usually with full stacks. Under More options you can see each one and untick any you don't keep up. Rare ones, such as effects after defeating an enemy, start unticked.</p><p>The main damage passives of each character count too. Some smaller extra hits don't, so add those by hand under More options.</p></div>
     <div><h3>Tools that help you decide</h3><p>What should I upgrade next? ranks your next substat roll by the DPS it adds. Pick the best main stats for me tries every sands, goblet and circlet. Compare from here shows how much each change is worth.</p></div>
@@ -133,13 +133,13 @@
 </template>
 
 <noscript><p class="band">This calculator needs JavaScript turned on.</p></noscript>
-<script src="js/calc.js?v=22"></script>
-<script src="js/data.js?v=42"></script>
-<script src="js/weapons.js?v=2"></script>
-<script src="js/rotations.js?v=13"></script>
+<script src="js/calc.js?v=23"></script>
+<script src="js/data.js?v=43"></script>
+<script src="js/weapons.js?v=3"></script>
+<script src="js/rotations.js?v=14"></script>
 <script src="js/good.js?v=1"></script>
 <script src="js/dictionary.js?v=1"></script>
-<script src="js/app.js?v=81"></script>
+<script src="js/app.js?v=82"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module" src="js/intro3d.js?v=44"></script>
 <script type="module" src="js/home3d.js?v=7"></script>

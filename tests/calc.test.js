@@ -52,3 +52,12 @@ test('a Lunar hit: flat damage from DEF is added after the reaction bonus', () =
   const plain = 1.6 * 3000 * 2 * 1.14 * 0.9; // 200% DEF, 10% RES, no CRIT, enemy DEF ignored
   near(run(h, st, {}, { def: 200 }).avg, plain); near(run({ ...h, rfs: 60 }, st, {}, { def: 200 }).avg, plain + 0.6 * 3000 * 0.9);
 });
+test('flat damage from a teammate is added before the bonuses', () => {
+  near(run(talent({ xf: 500 })).nc, 4500 * 1.466 * 0.5 * 0.9);
+});
+test('CRIT DMG for one element only helps that element', () => {
+  const st = { ecd: { Pyro: 0.4 } }; near(run(talent(), st).cr, run(talent()).nc * 2.4); near(run(talent({ el: 'Geo' }), st).cr, run(talent({ el: 'Geo' })).nc * 2);
+});
+test('reaction bonuses from teammates apply to their own reaction', () => {
+  near(run(talent({ rx: 'vaporize' }), { rxt: { vaporize: 0.15 } }).nc, run(talent()).nc * 1.5 * 1.15); near(run(talent({ rx: 'vaporize' }), { rxt: { melt: 0.15 } }).nc, run(talent()).nc * 1.5);
+});
