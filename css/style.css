@@ -796,9 +796,11 @@ body.in-maint{overflow:hidden}
 
 /* ---------- two characters sharing the landing page, split on a slant ---------- */
 @property --cut{syntax:'<percentage>';inherits:true;initial-value:0%}
-.duo{--cut:0%;position:relative;isolation:isolate;overflow:hidden;width:100vw;margin:clamp(12px,3vw,32px) calc(50% - 50vw);height:clamp(420px,68vh,680px);background:#0d1018;transition:--cut .7s var(--ease)}
+.duo{--cut:0%;position:relative;z-index:1;isolation:isolate;width:100vw;margin:clamp(12px,3vw,32px) calc(50% - 50vw);height:clamp(420px,68vh,680px);transition:--cut .7s var(--ease)}
+.duo.has3d{margin-block:clamp(56px,7vw,92px)}
 .duo:has(.a:hover),.duo:has(.a :focus-visible){--cut:7%}
 .duo:has(.b:hover),.duo:has(.b :focus-visible){--cut:-7%}
+.duo-in{position:absolute;inset:0;overflow:hidden;background:#0d1018}
 .duo-p{position:absolute;inset:0}
 .duo-p.a{clip-path:polygon(0 0,calc(56% + var(--cut)) 0,calc(44% + var(--cut)) 100%,0 100%)}
 .duo-p.b{clip-path:polygon(calc(56% + var(--cut)) 0,100% 0,100% 100%,calc(44% + var(--cut)) 100%)}
@@ -809,17 +811,29 @@ body.in-maint{overflow:hidden}
 /* zoomed in enough to hide the black bars of the wide-screen scenes */
 .duo-video iframe{transform:translate(-50%,-50%) scale(1.36)}
 .duo-video.playing iframe{opacity:1}
-.duo-p::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,rgba(10,12,20,.88),rgba(10,12,20,.25) 38%,transparent 60%)}
+.duo-p::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,rgba(10,12,20,.94),rgba(10,12,20,.58) 36%,rgba(10,12,20,.12) 62%,transparent 76%)}
+/* the 3D layer reaches 110px past the frame at the top and bottom (PAD in js/duo3d.js) and sits under the text */
+.duo3d{position:absolute;left:0;top:-110px;width:100%;height:calc(100% + 220px);pointer-events:none;animation:duoin 1.4s ease both}
+@keyframes duoin{from{opacity:0}}
 .duo-t{position:absolute;z-index:1;bottom:clamp(20px,4vw,44px);left:max(3vw,16px,calc(50vw - 604px));display:grid;gap:10px;justify-items:start;max-width:38%}
-.duo-p.b .duo-t{left:auto;right:max(3vw,16px,calc(50vw - 604px));justify-items:end;text-align:right}
-.duo-p.b .acts{justify-content:flex-end}
+.duo-t.b{left:auto;right:max(3vw,16px,calc(50vw - 604px));justify-items:end;text-align:right}
+.duo-t .tag{background:rgba(16,18,28,.72)}
+.duo-t .sec{background:rgba(16,18,28,.55)}
+.duo-t.b .acts{justify-content:flex-end}
 .duo-t h2{font-size:clamp(34px,5vw,64px);line-height:1;text-shadow:0 2px 24px rgba(0,0,0,.6)}
+.duo-n{font-size:15px;text-shadow:0 1px 10px rgba(0,0,0,.8)}
+.duo-n b{font-size:26px;font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--el) 70%,#fff)}
 .duo-seam{position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(180deg,var(--ea),#fff 50%,var(--eb));clip-path:polygon(calc(55.85% + var(--cut)) 0,calc(56.15% + var(--cut)) 0,calc(44.15% + var(--cut)) 100%,calc(43.85% + var(--cut)) 100%)}
 @media(max-width:760px){
-  .duo{height:auto;display:grid;gap:3px;background:linear-gradient(90deg,var(--gold),#fff,var(--hydro))}
-  .duo-p,.duo-p.a,.duo-p.b{position:relative;inset:auto;clip-path:none;height:min(76vw,440px);min-height:290px}
+  .duo{--h:clamp(300px,82vw,460px);height:calc(var(--h) * 2)}
+  .duo-p.a,.duo-p.b{clip-path:none;height:50%;bottom:auto}
+  .duo-p.b{top:50%}
   .duo-art,.duo-p.b .duo-art{inset:0}
+  .duo-p::after{background:linear-gradient(0deg,rgba(10,12,20,.94),rgba(10,12,20,.72) 42%,rgba(10,12,20,.46) 70%,transparent 94%)}
   .duo-t{max-width:calc(100% - 32px)}
-  .duo-seam{display:none}
+  .duo-t.a{bottom:calc(50% + 34px)}
+  .duo-t.b{bottom:20px}
+  .duo-t .acts{gap:8px}
+  .duo-seam{clip-path:inset(calc(50% - 1px) 0);background:linear-gradient(90deg,var(--ea),#fff,var(--eb))}
 }
-@media(prefers-reduced-motion:reduce){.duo{transition:none}.duo-video{display:none}}
+@media(prefers-reduced-motion:reduce){.duo{transition:none}.duo-video{display:none}.duo3d{animation:none}}

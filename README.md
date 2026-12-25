@@ -21,7 +21,7 @@ Built with Claude Code: I set the direction and the design, reviewed every versi
 - **3D landing page:** a meadow at dusk under a great tree, with grass and leaves moving in the wind, glowing flowers and fireflies in the featured character's element colour, light shafts, drifting petals and bloom. It's all generated in code with three.js, with no models or textures to download. It draws only while it's on screen, lowers its own detail on slow devices, and holds still for anyone who prefers reduced motion.
 - **3D loading intro:** a gold celestial globe, an astrolabe ring of the seven official element emblems, the chosen element's star chart, and a dive into its light where a random 5★ character is revealed. Built with three.js; a 2D version runs where WebGL isn't available, it plays once a day on the landing page, shared links and direct links skip it, and it's skipped for anyone who prefers reduced motion.
 - **Official trailers:** the landing page has a gallery of official trailers, and plays the latest version trailer behind the headline where the 3D scene isn't available, all embedded from the official Genshin Impact YouTube channel.
-- **Featured pair:** Zhongli and Neuvillette split the landing page on a slant, each with their official character video playing muted. Point at one and that side widens; the videos load only while the feature is on screen, and splash art shows for anyone who prefers reduced motion.
+- **Featured pair:** Zhongli and Neuvillette split the landing page on a slant, each with their official character video playing muted. Point at one and that side widens; the videos load only while the feature is on screen, and splash art shows for anyone who prefers reduced motion. Each side shows that character's DPS alone, worked out live by the calculator, and adds them to your team in one tap. Around the pair, 3D stones and twisting water reach past the frame; they're generated in code with three.js, draw only while on screen, and the section works the same without them.
 - **Endgame guides:** Spiral Abyss and Stygian Onslaught videos in the footer, with links to the newest guides on YouTube.
 - **Admin page:** change videos and guides, start or end maintenance and announce versions from `admin.html` (see below).
 
@@ -40,6 +40,7 @@ Character, weapon and artifact data and images load live from [Project Amber](ht
 | `js/good.js` | Reads build files from Genshin Optimizer and scanners |
 | `js/rotations.js` | The 20-second rotation, usual set and main stats of every character |
 | `js/data.js` | Loads and parses data from Project Amber, computes stats from growth curves, and reads effects out of constellation and passive text |
+| `js/duo3d.js` | The 3D stone and water around the featured pair |
 | `js/app.js` | Views, state, saving, share links, videos, maintenance and update checks |
 | `js/weapons.js` | Weapon passives that need more than their text to read, and each character's default 4★ weapon |
 | `js/home3d.js` | The 3D meadow behind the landing page |

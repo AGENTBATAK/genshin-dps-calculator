@@ -1269,11 +1269,11 @@
   function duoHTML() {
     const cs = L ? YT.duo.map(d => L.chars.find(c => c.name === d.name)).filter(c => c && YT.chars[c.name]) : [];
     if (cs.length !== 2) return '';
-    return `<section class="duo" aria-label="${esc(cs[0].name)} and ${esc(cs[1].name)}">${cs.map((c, i) => `<article class="duo-p ${i ? 'b' : 'a'}" style="--el:${ELV(c.el)}">
-      <div class="duo-art" data-duo="${esc(YT.chars[c.name])}" data-start="${YT.duo[i].start}">${img(splashOf(c), '')}</div>
-      <div class="duo-t"><span class="tag el"><span class="dot"></span>${esc(c.el)}</span><h2>${esc(c.name)}</h2>
-        <div class="acts"><button type="button" class="pri" data-yt="${esc(YT.chars[c.name])}" data-ytt="${esc(c.name)}: official character video">Watch with sound</button><button type="button" class="sec" data-a="addteam" data-id="${esc(c.id)}">Add to my team</button></div></div>
-    </article>`).join('')}<span class="duo-seam" aria-hidden="true" style="--ea:${ELV(cs[0].el)};--eb:${ELV(cs[1].el)}"></span></section>`;
+    return `<section class="duo" aria-label="${esc(cs[0].name)} and ${esc(cs[1].name)}"><div class="duo-in">${cs.map((c, i) => `<div class="duo-p ${i ? 'b' : 'a'}" style="--el:${ELV(c.el)}"><div class="duo-art" data-duo="${esc(YT.chars[c.name])}" data-start="${YT.duo[i].start}">${img(splashOf(c), '')}</div></div>`).join('')}
+      <span class="duo-seam" aria-hidden="true" style="--ea:${ELV(cs[0].el)};--eb:${ELV(cs[1].el)}"></span></div>
+      ${cs.map((c, i) => `<div class="duo-t ${i ? 'b' : 'a'}" style="--el:${ELV(c.el)}"><span class="tag el"><span class="dot"></span>${esc(c.el)}</span><h2>${esc(c.name)}</h2>
+        <p class="duo-n" data-solo="${esc(c.id)}" hidden><b>0</b> DPS alone, with a usual build</p>
+        <div class="acts"><button type="button" class="pri" data-a="addteam" data-id="${esc(c.id)}">Add to my team</button><button type="button" class="sec" data-yt="${esc(YT.chars[c.name])}" data-ytt="${esc(c.name)}: official character video">Watch with sound</button></div></div>`).join('')}</section>`;
   }
   // The videos load when the feature comes into view and stop when it leaves, so they never play unseen.
   const duoWatch = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
@@ -1281,7 +1281,23 @@
     if (e.isIntersecting && !v && !quietVideo()) box.insertAdjacentHTML('beforeend', bgVideo(box.dataset.duo, 'duo-video', +box.dataset.start));
     else if (!e.isIntersecting && v) v.remove();
   }), { threshold: 0.15 }) : null;
-  const startDuo = () => { if (duoWatch) { duoWatch.disconnect(); document.querySelectorAll('[data-duo]').forEach(b => duoWatch.observe(b)); } };
+  // One character's DPS alone with a usual build, worked out by the calculator without touching the team on screen.
+  async function soloDps(id) {
+    const s = norm({ team: [{ aid: id }] }), m = s.team[0]; await ensure(m);
+    if (!await usualBuild(m, [])) return 0;
+    const r = await evalTeam(s); return r ? r.dps : 0;
+  }
+  const soloWatch = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(async e => {
+    if (!e.isIntersecting) return; soloWatch.unobserve(e.target);
+    for (const p of e.target.querySelectorAll('[data-solo]')) { const n = await soloDps(p.dataset.solo).catch(() => 0); if (n > 0) { p.hidden = false; tween(p.querySelector('b'), n); } }
+  }), { rootMargin: '200px' }) : null;
+  // The 3D stone and water around the pair (js/duo3d.js) is a finishing touch: the section works the same without it.
+  function startDuo3D(n = 0) {
+    const d = $('.duo'); if (!d || view !== 'home') return;
+    if ($('#loader') || (!window.Duo3D && n < 40)) { setTimeout(startDuo3D, 250, $('#loader') ? n : n + 1); return; }
+    if (window.Duo3D) Duo3D.start(d);
+  }
+  const startDuo = () => { if ($('.duo')) { if (soloWatch) { soloWatch.disconnect(); soloWatch.observe($('.duo')); } startDuo3D(); } if (duoWatch) { duoWatch.disconnect(); document.querySelectorAll('[data-duo]').forEach(b => duoWatch.observe(b)); } };
 
   function homeHTML() {
     const feat = L ? L.chars.filter(c => c.rank === 5 && plain(c)).slice(0, 6) : [];
@@ -1446,6 +1462,29 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     renderCalcParts(); commit();
     const t = document.querySelector(kind === 'weapon' ? '.wpick' : `.pcard[data-slot="${i}"]`); if (t) t.focus({ preventScroll: true });
   }
+  // Gives a freshly picked character the build most people use. rs: the team's resonances.
+  async function usualBuild(m, rs) {
+    const c = charOf(m); if (!c) return null;
+    // A usual build to start from: main stats and set from the rotation table, and a 4★ weapon with the stat they want.
+    const r = GR.get(c.name) || {}, [sands, goblet, circlet] = String(r.b || '').split(',');
+    const four = L.weapons.filter(w => w.type === c.weapon && w.rank === 4), want = sands === 'er' ? 'er' : circlet === 'em' ? 'em' : 'cr';
+    const w = (want !== 'em' && four.find(x => GW.isPick(x, GW.pick(c)))) || four.find(x => x.sp === want) || four.find(x => x.sp === 'cr') || four[0] || L.weapons.find(x => x.type === c.weapon);
+    if (w) { m.w.id = w.id; m.w.r = GW.refine(w); await ensure(m); }
+    if (c.rank === 4) m.con = 6; // 4★ characters usually end up at C6, and it changes them a lot
+    m.a.sands = sands || { hp: 'hpP', def: 'defP', em: 'em' }[scaleOf(c)] || 'atkP'; // the stat their talents use
+    if (goblet) m.a.goblet = goblet;
+    if (circlet) m.a.circlet = circlet;
+    const set = L.sets.find(s => s.name === r.set); if (set) { m.a.s1 = set.id; m.a.mode = '4'; }
+    m.inf = infuses(c);
+    // CRIT Rate above 100% is wasted, so start with whichever circlet does more damage.
+    if (m.a.circlet === 'cr') {
+      const val = k => { m.a.circlet = k; const s = memberStats(m, rs); return s ? Math.min(1, s.st.cr) * s.st.cd : 0; };
+      m.a.circlet = val('cd') > val('cr') ? 'cd' : 'cr';
+      const s = memberStats(m, rs), alt = s && s.st.cr > 1 && (four.find(x => x.sp === 'cd') || four.find(x => x.sp === 'atkP'));
+      if (alt) { m.w.id = alt.id; m.w.r = GW.refine(alt); await ensure(m); }
+    }
+    return c;
+  }
   async function setChar(i, id) {
     const m = S.team[i], old = m.aid;
     if (old === id) return;
@@ -1454,27 +1493,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     Object.assign(m, MEMBER(i), { aid: id });
     S.sel = i; summoned.add(i);
     await ensure(m);
-    const c = charOf(m);
-    if (c) {
-      // A usual build to start from: main stats and set from the rotation table, and a 4★ weapon with the stat they want.
-      const r = GR.get(c.name) || {}, [sands, goblet, circlet] = String(r.b || '').split(',');
-      const four = L.weapons.filter(w => w.type === c.weapon && w.rank === 4), want = sands === 'er' ? 'er' : circlet === 'em' ? 'em' : 'cr';
-      const w = (want !== 'em' && four.find(x => GW.isPick(x, GW.pick(c)))) || four.find(x => x.sp === want) || four.find(x => x.sp === 'cr') || four[0] || L.weapons.find(x => x.type === c.weapon);
-      if (w) { m.w.id = w.id; m.w.r = GW.refine(w); await ensure(m); }
-      if (c.rank === 4) m.con = 6; // 4★ characters usually end up at C6, and it changes them a lot
-      m.a.sands = sands || { hp: 'hpP', def: 'defP', em: 'em' }[scaleOf(c)] || 'atkP'; // the stat their talents use
-      if (goblet) m.a.goblet = goblet;
-      if (circlet) m.a.circlet = circlet;
-      const set = L.sets.find(s => s.name === r.set); if (set) { m.a.s1 = set.id; m.a.mode = '4'; }
-      m.inf = infuses(c);
-      // CRIT Rate above 100% is wasted, so start with whichever circlet does more damage.
-      if (m.a.circlet === 'cr') {
-        const val = k => { m.a.circlet = k; const s = memberStats(m, reso()); return s ? Math.min(1, s.st.cr) * s.st.cd : 0; };
-        m.a.circlet = val('cd') > val('cr') ? 'cd' : 'cr';
-        const s = memberStats(m, reso()), alt = s && s.st.cr > 1 && (four.find(x => x.sp === 'cd') || four.find(x => x.sp === 'atkP'));
-        if (alt) { m.w.id = alt.id; m.w.r = GW.refine(alt); await ensure(m); }
-      }
-    }
+    const c = await usualBuild(m, reso());
     if (S.rot === 'custom' && c) say(`${c.name} has no hits in your own rotation yet. Add some under Advanced, or switch it to Worked out for me.`);
     else if (removed) say(`Removed ${removed} rotation rows from the previous character. Undo brings them back.`);
   }
@@ -1488,7 +1507,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
       document.body.dataset.view = view;
       document.querySelectorAll('.nav a').forEach(a => { if (a.getAttribute('href') === '#' + (view === 'character' ? 'characters' : view === 'weapon' ? 'weapons' : view)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     };
-    stopShow(); if (window.Home3D) Home3D.stop();
+    stopShow(); if (window.Home3D) Home3D.stop(); if (window.Duo3D) Duo3D.stop();
     if (view === 'home') {
       await swap(() => { nav(); v.innerHTML = homeHTML(); });
       document.title = 'Genshin DPS Calculator';

@@ -1,7 +1,8 @@
 {
-  "version": "2.6.0",
+  "version": "2.7.0",
   "notes": [
-    "Zhongli and Neuvillette share the landing page, with their official videos playing"
+    "Zhongli and Neuvillette share the landing page, with their official videos and their DPS",
+    "3D stone and water move around the pair"
   ],
   "maintenance": {
     "on": false,
