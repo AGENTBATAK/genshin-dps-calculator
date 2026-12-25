@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=62">
+<link rel="stylesheet" href="css/style.css?v=63">
 <link rel="stylesheet" href="css/loader.css?v=42">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23231c3d'/%3E%3Cpath d='M14 46h8V30h-8zM28 46h8V18h-8zM42 46h8V24h-8z' fill='%23ff8f73'/%3E%3C/svg%3E">
 </head>
@@ -68,13 +68,16 @@
 <header class="top">
   <div class="wrap bar-in">
     <a class="brand" href="#home">Genshin DPS Calculator</a>
-    <nav class="nav" aria-label="Main">
-      <a href="#calc">Calculator</a>
-      <a href="#characters">Characters</a>
-      <a href="#weapons">Weapons</a>
-      <a href="#artifacts">Artifacts</a>
-      <a href="#about">How it works</a>
+    <nav class="nav" id="nav" aria-label="Main">
+      <a href="#calc"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M8.5 7.5h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01"/></svg>Calculator<span class="nb" id="navteam" hidden></span></a>
+      <a href="#characters"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.8-4 3.700-6 7.500-6s6.700 2 7.500 6"/></svg>Characters</a>
+      <a href="#weapons"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4l-1 5L9.500 18.500 5.500 14.500 15 5zM4 13l7 7M7.500 16.500L4 20"/></svg>Weapons</a>
+      <a href="#artifacts"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c2 2.500 2 4.500 0 7-2-2.500-2-4.500 0-7zM12 14c2 2.500 2 4.500 0 7-2-2.500-2-4.500 0-7zM3 12c2.500-2 4.500-2 7 0-2.500 2-4.500 2-7 0zM14 12c2.500-2 4.500-2 7 0-2.500 2-4.500 2-7 0z"/></svg>Artifacts</a>
+      <a href="#dictionary"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.500C10 4.800 7 4.300 3.500 4.800v13.500c3.500-.5 6.500 0 8.500 1.700 2-1.700 5-2.200 8.500-1.700V4.800C17 4.300 14 4.800 12 6.500zM12 6.500V20"/></svg>Dictionary</a>
+      <a href="#about"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.600 2.200c-.8.400-1.100.9-1.100 1.800M12 16.800h.01"/></svg>How it works</a>
     </nav>
+    <button type="button" class="tb find" id="findb" aria-label="Search the site" title="Search (press /)"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/></svg><span>Search</span></button>
+    <button type="button" class="tb menub" id="menub" aria-expanded="false" aria-controls="nav" aria-label="Open the menu"><i></i><i></i><i></i></button>
   </div>
 </header>
 
@@ -105,12 +108,14 @@
 <p class="toast" id="toast" role="status" hidden></p>
 <dialog id="pick" aria-label="Picker"></dialog>
 <dialog id="vsd" aria-labelledby="vsh"></dialog>
+<dialog id="words" aria-labelledby="wordsh"></dialog>
+<dialog id="find" aria-label="Search the site"></dialog>
 
 <template id="about-tpl">
 <section class="page">
   <div class="sh"><div><h1>How it works</h1><p>Everything is calculated in your browser with the game's published damage formulas. Percentages are used as decimals, so 46.6% is 0.466.</p></div></div>
   <div class="notes">
-    <div><h3>Using it</h3><p>Tap a slot and pick a character. They arrive at level 90 with talents at 9, a suitable 4★ weapon and great artifacts (about 30 good rolls), so you see a number straight away. 4★ characters start at C6 and 5★ characters at C0. Then set their level, talents, constellation, weapon and artifacts to match your game.</p><p>That's all you need. Everything under Advanced is filled in for you.</p></div>
+    <div><h3>Using it</h3><p>Tap a slot and pick a character. They arrive at level 90 with talents at 9, a suitable 4★ weapon and great artifacts (about 30 good rolls), so you see a number straight away. 4★ characters start at C6 and 5★ characters at C0. Then set their level, talents, constellation, weapon and artifacts to match your game.</p><p>That's all you need. Everything under Advanced is filled in for you. New to the words? The <a href="#dictionary">Dictionary</a> explains them, and so does the ? on each card.</p></div>
     <div><h3>How attacks are worked out</h3><p>Every character has their own 20-second rotation: which hits land, how often, and what changes when they stay on the field or when the team sets off a certain reaction. The counts were checked against 130 teams from the <a href="https://gcsim.app/">gcsim</a> simulator that weren't used to set them: with the same builds, half of them land between 82% and 106% of the simulated DPS. The newest Snezhnaya characters are the least certain. Change any count under Advanced, Rotation.</p><p>Reactions count by themselves when your team can set them off, including Vaporize, Melt, Aggravate, Spread, Swirl, Hyperbloom, Lunar and Stellar reactions. Only a share of the hits react, and you can change that share too.</p></div>
     <div><h3>Team buffs</h3><p>Buffs from supports such as Bennett, Furina, Kazuha, Nahida, Zhongli, Xilonen and Citlali use that character's real stats and switch on when they're in your team. So do team-wide set effects such as Noblesse Oblige and Viridescent Venerer when someone wears them. The results list every buff that's counted, and you can untick any under Advanced, Team buffs.</p></div>
     <div><h3>Artifact sets, constellations and weapons</h3><p>4-piece set effects, plain bonuses from unlocked constellations and the weapon's passive at its refinement all count. They're assumed to be active, usually with full stacks. Under More options you can see each one and untick any you don't keep up. Rare ones, such as effects after defeating an enemy, start unticked.</p><p>The main damage passives of each character count too. Some smaller extra hits don't, so add those by hand under More options.</p></div>
@@ -133,7 +138,8 @@
 <script src="js/weapons.js?v=2"></script>
 <script src="js/rotations.js?v=13"></script>
 <script src="js/good.js?v=1"></script>
-<script src="js/app.js?v=80"></script>
+<script src="js/dictionary.js?v=1"></script>
+<script src="js/app.js?v=81"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module" src="js/intro3d.js?v=44"></script>
 <script type="module" src="js/home3d.js?v=7"></script>

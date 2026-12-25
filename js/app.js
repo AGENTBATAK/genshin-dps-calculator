@@ -346,15 +346,36 @@
     "Vourukasha's Glow": () => [P4('skill', 0.1), P4('burst', 0.1)],
     "Wanderer's Troupe": c => melee(c) ? [] : [P4('ca', 0.35)],
     Berserker: () => [P4('cr', 0.24, 'below 70% HP', true)],
-    'Brave Heart': () => [P4('all', 0.3, 'against enemies above 50% HP')],
+    'Brave Heart': () => [P4('all', 0.15, 'half of its 30%, as it only works while the enemy is above 50% HP')],
     'Martial Artist': () => [P4('na', 0.25, 'after a skill'), P4('ca', 0.25, 'after a skill')],
     'Resolution of Sojourner': () => [P4('cca', 0.3)]
   };
+  // Some 4-piece effects only work for certain characters or teams. Returns what's missing, or '' if the set works here.
+  // A character's own usual set always counts.
+  const ownText = c => c._txt || (c._txt = [...c.talents, ...(c.passives || [])].map(t => String(t.desc || '')).join(' '));
+  const hpMoves = c => /(?:consum|los[et]|drain|decreas|reduc)[^.]{0,45}\bHP\b|\bHP\b[^.]{0,35}(?:consum|decreas|lost|drain)/i.test(ownText(c));
+  function setNeeds(name, m, c) {
+    if ((GR.get(c.name) || {}).set === name) return '';
+    const n = teamEls(), team = filled().map(charOf), w = WP[m.w.id], furina = team.some(x => x.name === 'Furina');
+    switch (name) {
+      case 'Obsidian Codex': return /Nightsoul/i.test(ownText(c)) ? '' : 'needs Nightsoul, which only Natlan characters have';
+      case 'Fragment of Harmonic Whimsy': return /Bond of Life/i.test(ownText(c) + (w && w.passive ? w.passive.text(1) : '')) ? '' : 'needs a Bond of Life';
+      case 'Marechaussee Hunter': case 'Vermillion Hereafter': return furina || hpMoves(c) ? '' : 'needs their HP to go up or down often, for example with Furina';
+      case 'Finale of the Deep Galleries': return 'needs them to stay at 0 Energy, as Skirk does';
+      case 'Blizzard Strayer': return n.Cryo ? '' : 'needs Cryo in the team';
+      case 'Retracing Bolide': return team.some(x => /shield/i.test(ownText(x))) ? '' : 'needs a shield';
+      case 'Archaic Petra': return n.Geo && Object.keys(n).length > 1 ? '' : 'needs Geo and another element in the team';
+      case 'Deepwood Memories': return c.el === 'Dendro' ? '' : 'needs a Dendro character to wear it';
+      case 'Viridescent Venerer': return c.el === 'Anemo' ? '' : 'needs an Anemo character to wear it';
+      default: return '';
+    }
+  }
   const has4 = (m, name) => { const a = setById(m.a.s1); return !!a && a.name === name && (m.a.mode === '4' || m.a.s1 === m.a.s2); };
   function set4Fx(m, c) {
     const a = setById(m.a.s1); if (!a || !SET4[a.name] || !has4(m, a.name)) return [];
     const n = teamEls(), ms = filled(), f = fieldOf();
-    return SET4[a.name](c, { n, size: ms.length, off: !!f && f.id !== m.id }).map((e, j) => ({ ...e, id: `s-${j}`, tag: 'S', src: a.four }));
+    const miss = setNeeds(a.name, m, c);
+    return SET4[a.name](c, { n, size: ms.length, off: !!f && f.id !== m.id }).map((e, j) => ({ ...e, rare: e.rare || !!miss, id: `s-${j}`, tag: 'S', src: a.four }));
   }
   // Characters whose skill or burst turns their own normal attacks elemental ("... that cannot be overridden").
   // INF_YES covers those whose conversion is written in a passive or a normal-attack description; Xinyan's text only applies Pyro to themself.
@@ -430,7 +451,7 @@
     const ms = filled();
     if (d.who) return ms.find(m => m.aid === d.who) || null;
     if (d.find) return d.find(ms) || null;
-    if (d.set) return ms.find(m => has4(m, d.set) && (d.id !== 'vv' || charOf(m).el === 'Anemo')) || null;
+    if (d.set) return ms.find(m => has4(m, d.set) && !setNeeds(d.set, m, charOf(m))) || null;
     if (d.wep) return ms.find(m => WP[m.w.id] && WP[m.w.id].name.replace(/["“”]/g, '') === d.wep) || null;
     return null;
   }
@@ -661,6 +682,8 @@
 
   // Party lineup: tall portraits with a light pillar sized to each character's share of team damage.
   const metaHTML = m => `<span>Lv. ${esc(String(m.lv).split('/')[0])}</span><span>C${m.con}</span>`;
+  // The weapon and artifact sets someone has on, as small photos.
+  const gearHTML = m => { const w = WP[m.w.id], g = w ? [[w.icon, w.name, w.rank]] : []; activeSets(m).forEach(s => g.push([s.icon, s.name, s.rarity])); return g.map(([src, n, r]) => `<span class="pic xs r${r}" title="${esc(n)}">${img(src, n)}</span>`).join(''); };
   function slotsHTML() {
     return S.team.map((m, i) => {
       const c = charOf(m);
@@ -671,7 +694,7 @@
         <span class="pc-art">${img(c.splash, '')}</span>
         <span class="pc-shade" aria-hidden="true"></span>
         <span class="pc-el" title="${esc(c.el)}"></span>
-        <span class="pc-txt"><b>${esc(c.name)}</b><span class="pc-meta" id="pm-${m.id}">${metaHTML(m)}</span></span>
+        <span class="pc-txt"><b>${esc(c.name)}</b><span class="pc-meta" id="pm-${m.id}">${metaHTML(m)}</span><span class="pc-gear" id="pg-${m.id}">${gearHTML(m)}</span></span>
         <span class="pc-dps" id="pd-${m.id}"></span>
       </button>`;
     }).join('');
@@ -731,13 +754,13 @@
   </div>
   <div class="bgrid">
     <div class="card">
-      <h3>Character</h3>
+      ${cardHead('Character', 'char')}
       ${sel(o, 'lv', 'Level', m.lv, lvList(D.LVOPTS, m.lv))}
       <div class="f"><span>Talent levels</span><div class="tals">${tl}</div></div>
       ${consUI}${sel(o, 'con', 'Constellation', m.con, [0, 1, 2, 3, 4, 5, 6].map(n => [n, 'C' + n]), 'vh')}
     </div>
     <div class="card">
-      <h3>Weapon</h3>
+      ${cardHead('Weapon', 'weapon')}
       <button type="button" class="wpick" data-a="pickw">
         ${w ? `<span class="pic r${w.rank}">${img(w.icon, '')}</span><span><b>${esc(w.name)}</b><small id="wstat"></small></span><span class="wp-go">Change</span>` : `<span class="pic empty" aria-hidden="true"></span><span><b>${m.w.id ? 'Loading the weapon…' : `Choose a ${esc(c.wname.toLowerCase())}`}</b><small>${m.w.id ? '' : 'No weapon yet'}</small></span>`}
       </button>
@@ -745,19 +768,23 @@
       ${w.passive ? `<details class="inline"><summary>What this weapon does</summary><p class="ptxt">${esc(w.passive.text(clamp(m.w.r, 1, 5)))}</p></details>` : ''}` : ''}
     </div>
     <div class="card">
-      <h3>Artifacts</h3>
-      ${sel('ma_' + m.id, 's1', split ? 'First set (2 pieces)' : 'Set (4 pieces)', m.a.s1, setOpts)}
-      ${split ? sel('ma_' + m.id, 's2', 'Second set (2 pieces)', m.a.s2, setOpts) : ''}
+      ${cardHead('Artifacts', 'artifacts')}
+      ${m.a.s1 ? `<div class="seg" role="group" aria-label="How many pieces of each set">${[['4', '4 pieces of one set'], ['22', '2 + 2 pieces']].map(([v, l]) => `<button type="button" data-setsel="ma_${m.id}-mode" data-ev="input" data-v="${v}" aria-pressed="${m.a.mode === v}">${l}</button>`).join('')}</div>` : ''}
+      ${setBtn(m, 's1', split ? 'First 2 pieces' : '4 pieces')}
+      ${split ? setBtn(m, 's2', 'Second 2 pieces') : ''}
+      <div hidden>${sel('ma_' + m.id, 's1', 'Set', m.a.s1, setOpts)}${sel('ma_' + m.id, 's2', 'Second set', m.a.s2, setOpts)}${sel('ma_' + m.id, 'mode', 'Pieces', m.a.mode, [['4', '4'], ['22', '2 + 2']])}</div>
+      ${sets.length ? `<div class="setfx">${sets.map(s => `<p><b>2 pieces</b>${esc(s.two)}</p>${has4(m, s.name) ? `<p><b>4 pieces</b>${esc(s.four)}</p>${setNeeds(s.name, m, c) ? `<p class="miss"><b>Not counted</b>The 4-piece effect ${esc(setNeeds(s.name, m, c))}.</p>` : ''}` : ''}`).join('')}</div>` : ''}
       <div class="f"><span>How good are they?</span><div class="qpick" role="group" aria-label="Artifact quality">${QPICK.map(([k, l]) => `<button type="button" data-setsel="ma_${m.id}-q" data-ev="input" data-v="${k}" aria-pressed="${m.a.q === k}">${l}</button>`).join('')}</div><small>${QHINT[m.a.q] || ''}</small></div>
       ${sel('ma_' + m.id, 'q', 'Artifact quality', m.a.q, QOPTS, 'vh')}
       ${m.a.q === 'custom' ? `<div class="grid">${SUB_KEYS.map(([k, l]) => fld('ms_' + m.id, k, l, m.a.sub[k])).join('')}</div>` : ''}
-      <div class="grid mains">
-        ${sel('ma_' + m.id, 'sands', 'Sands', m.a.sands, D.MAIN.sands.map(k => [k, mainName(k)]))}
-        ${sel('ma_' + m.id, 'goblet', 'Goblet', m.a.goblet, gobOpts.map(k => [k, mainName(k)]))}
-        ${sel('ma_' + m.id, 'circlet', 'Circlet', m.a.circlet, D.MAIN.circlet.map(k => [k, mainName(k)]))}
-      </div>
+      <div class="f"><span>Main stat of each piece</span><div class="pieces">
+        ${piece(m, 'flower', '<span class="f"><span>Flower</span><b>HP</b></span>')}
+        ${piece(m, 'plume', '<span class="f"><span>Plume</span><b>ATK</b></span>')}
+        ${piece(m, 'sands', sel('ma_' + m.id, 'sands', 'Sands', m.a.sands, D.MAIN.sands.map(k => [k, mainName(k)])))}
+        ${piece(m, 'goblet', sel('ma_' + m.id, 'goblet', 'Goblet', m.a.goblet, gobOpts.map(k => [k, mainName(k)])))}
+        ${piece(m, 'circlet', sel('ma_' + m.id, 'circlet', 'Circlet', m.a.circlet, D.MAIN.circlet.map(k => [k, mainName(k)])))}
+      </div></div>
       <div class="acts"><button type="button" class="sec" id="bestmain">Pick the best main stats for me</button></div>
-      ${sets.length ? `<details class="inline"><summary>What ${sets.length > 1 ? 'these sets do' : 'this set does'}</summary>${sets.map(s => `<div class="set">${img(s.icon, '', 'si')}<p><b>${esc(s.name)}</b><span>2 pieces: ${esc(s.two)}</span>${has4(m, s.name) ? `<span>4 pieces: ${esc(s.four)}</span>` : ''}</p></div>`).join('')}</details>` : ''}
       ${hasMv ? `<p class="note">Main stat values come from your import. <button type="button" class="link" data-a="resetmv">Use fully levelled values</button></p>` : ''}
     </div>
   </div>
@@ -767,11 +794,24 @@
     <div class="f"><span>Bonuses counted</span><small>Untick any that aren't active when you play.</small></div>
     <div id="fxc">${fxAll(m, c)}</div>
     ${c.weapon !== 'WEAPON_CATALYST' ? `<label class="ck small"><input type="checkbox" id="m_${m.id}-inf" data-o="m_${m.id}" data-k="inf"${m.inf ? ' checked' : ''}>Normal attacks deal ${esc(c.el)} damage</label>` : ''}
-    ${m.a.s1 ? sel('ma_' + m.id, 'mode', 'Artifact set pieces', m.a.mode, [['4', '4 pieces of one set'], ['22', '2 pieces each of two sets']]) : ''}
     <details class="inline"><summary>Add other buffs by hand</summary><p class="note">For food, passives or anything else that's active. ${esc(c.name)}'s passives are on the <a href="#character/${esc(c.id)}">character page</a>.</p><div class="grid">${BUFF_KEYS.map(([k, l]) => fld('mb_' + m.id, k, k === 'ele' ? `${c.el} DMG Bonus %` : l, m.b[k])).join('')}</div></details>
     <details class="inline" id="sheetbox"><summary>Damage of every talent hit</summary><div class="sheet-h"><p class="note">Each hit with this build and your team's buffs.</p><label class="f"><span>Reaction</span><select id="sheetrx">${rxs.map(([v, l]) => `<option value="${v}"${(sheetRx[m.id] || 'none') === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
       <div class="scroll"><table class="num sheet"><thead><tr><th>Hit</th><th>Scaling</th><th>Non-crit</th><th>Crit</th><th>Average</th></tr></thead><tbody id="sheet"></tbody></table></div></details>`)}
 </div>`;
+  }
+
+  // A card's title with a button that explains its words.
+  const cardHead = (t, k) => `<div class="chd"><h3>${t}</h3><button type="button" class="qm" data-words="${k}" aria-label="What the words under ${t} mean" title="What do these words mean?">?</button></div>`;
+  // The photo of one piece of a set. Icons are numbered 1 goblet, 2 plume, 3 circlet, 4 flower, 5 sands.
+  const pieceIcon = (s, pc) => s.icon.replace(/_\d\.png$/, `_${s.two ? GT.PIECE[pc] : 3}.png`);
+  function setBtn(m, k, lab) {
+    const s = setById(m.a[k]);
+    return `<button type="button" class="wpick" data-a="picks" data-k="${k}">${s ? `<span class="pic r${s.rarity}">${img(s.icon, '')}</span><span><b>${esc(s.name)}</b><small>${lab}</small></span><span class="wp-go">Change</span>` : `<span class="pic empty" aria-hidden="true"></span><span><b>Choose an artifact set</b><small>${lab}</small></span>`}</button>`;
+  }
+  // One artifact with its photo. With 2 + 2, the fifth piece can come from any set, so the circlet shows no photo.
+  function piece(m, pc, body) {
+    const two = m.a.s1 && m.a.mode !== '4', s = setById(!two ? m.a.s1 : pc === 'flower' || pc === 'plume' ? m.a.s1 : pc === 'circlet' ? '' : m.a.s2);
+    return `<div class="piece ${pc}"><span class="pic ${s ? `r${s.rarity}` : 'empty'}"${s ? ` title="${esc(s.name)}"` : ''}>${s ? img(pieceIcon(s, pc), '') : ''}</span>${body}</div>`;
   }
 
   // Contents of the "Add a hit" dialog: every party member's talent hits, plus other kinds of rows.
@@ -911,7 +951,7 @@
     return (mine.length ? `<h4 class="qh">From your team</h4>${mine.map(row).join('')}` : '') + `<h4 class="qh">Other sets and weapons</h4>${common.map(row).join('')}`;
   }
   function renderQB() { const q = $('#qb'); if (q) q.innerHTML = qbHTML(); }
-  function renderSlots() { const s = $('#slots'); if (s) s.innerHTML = slotsHTML(); summoned.clear(); renderShell(); }
+  function renderSlots() { const s = $('#slots'); if (s) s.innerHTML = slotsHTML(); summoned.clear(); renderShell(); navTeam(); }
   let lastSel = -1;
   function renderBuild() {
     const b = $('#build'); if (!b) return;
@@ -1010,6 +1050,7 @@
       f.style.setProperty('--h', topShare > 0 ? (0.08 + 0.84 * share / topShare).toFixed(3) : '0.08');
       if (dd) dd.innerHTML = `<b>${fmt(per[m.id] / time)}</b><small>${pct(share)} of team</small>`;
       const pm = document.getElementById('pm-' + m.id), meta = metaHTML(m); if (pm && pm.innerHTML !== meta) pm.innerHTML = meta;
+      const pg = document.getElementById('pg-' + m.id), gsig = [m.w.id, m.a.mode, m.a.s1, m.a.s2, !!WP[m.w.id]].join(); if (pg && pg.dataset.sig !== gsig) { pg.dataset.sig = gsig; pg.innerHTML = gearHTML(m); }
     });
     // build panel numbers
     const m = S.team[S.sel], ms = A.stats[m.id], c = charOf(m);
@@ -1200,11 +1241,61 @@
   }
   function setsList() {
     const list = L.sets.filter(x => matches(x, 'set'));
-    return list.length ? list.map(s => `<article class="setc">${img(s.icon, '', 'si')}<div><h3>${esc(s.name)} <small>up to ${s.rarity}★</small></h3>${s.two ? `<p><b>2-piece</b> ${esc(s.two)}</p><p><b>4-piece</b> ${esc(s.four)}</p>` : `<p><b>1-piece</b> ${esc(s.one)}</p>`}</div></article>`).join('') : `<p class="note">No sets match.</p>`;
+    return list.length ? list.map(s => `<article class="setc" id="set-${s.id}"><div class="setp">${(s.two ? ['flower', 'plume', 'sands', 'goblet', 'circlet'] : ['circlet']).map(p => `<span class="pic r${s.rarity}" title="${p[0].toUpperCase() + p.slice(1)}">${img(pieceIcon(s, p), '')}</span>`).join('')}</div><div><h3>${esc(s.name)} <small>up to ${s.rarity}★</small></h3>${s.two ? `<p><b>2-piece</b> ${esc(s.two)}</p><p><b>4-piece</b> ${esc(s.four)}</p>` : `<p><b>1-piece</b> ${esc(s.one)}</p>`}</div></article>`).join('') : `<p class="note">No sets match.</p>`;
   }
   function setsHTML() {
-    return `<section class="page"><div class="sh"><div><h1>Artifact sets</h1><p>All ${L.sets.length} sets with their 2-piece and 4-piece effects.</p></div></div>${filterBar('set')}<div class="slist" id="grid">${setsList()}</div></section>`;
+    return `<section class="page"><div class="sh"><div><h1>Artifact sets</h1><p>All ${L.sets.length} sets with photos of every piece and their 2-piece and 4-piece effects.</p></div></div>${filterBar('set')}<div class="slist" id="grid">${setsList()}</div></section>`;
   }
+  // ---------- dictionary (words in js/dictionary.js) ----------
+  const EMB = { Anemo: 'Wind', Geo: 'Rock', Electro: 'Electric', Dendro: 'Grass', Hydro: 'Water', Pyro: 'Fire', Cryo: 'Ice' };
+  const bare = n => n.replace(/["“”]/g, '');
+  function termPic(x) {
+    const p = x.pic || {};
+    if (p.el) return `<span class="tp els">${p.el.map(e => `<span style="--el:${ELV(e)}">${img(`${D.ASSET}UI_Buff_Element_${EMB[e]}.png`, '')}</span>`).join('')}</span>`;
+    const hit = p.ch ? L.chars.find(c => c.name === p.ch) : p.w ? L.weapons.find(w => bare(w.name) === p.w) : p.set ? L.sets.find(s => s.name === p.set) : null;
+    if (!hit) return '<span class="tp"><span class="pic empty"></span></span>';
+    return `<span class="tp"><span class="pic r${hit.rank || hit.rarity}" title="${esc(hit.name)}">${img(p.pc ? pieceIcon(hit, p.pc) : hit.icon, '')}</span></span>`;
+  }
+  const termHTML = x => `<article class="term" id="word-${x.id}">${termPic(x)}<div><h3>${esc(x.t)}</h3><p>${esc(x.d)}</p></div></article>`;
+  let dcat = '';
+  function dictList() {
+    const found = GT.find(filt.q).filter(x => !dcat || x.g === dcat);
+    if (!found.length) return '<p class="note">No words match. Try a shorter one, such as "crit".</p>';
+    if (filt.q.trim()) return `<div class="tgrid">${found.map(termHTML).join('')}</div>`;
+    return GT.GROUPS.map(([k, n]) => { const xs = found.filter(x => x.g === k); return xs.length ? `<section class="tg"><h2>${n}</h2><div class="tgrid">${xs.map(termHTML).join('')}</div></section>` : ''; }).join('');
+  }
+  function dictHTML() {
+    return `<section class="page"><div class="sh"><div><h1>Dictionary</h1><p>${GT.T.length} words Genshin players use, in plain English.</p></div></div>
+      <div class="filters"><label class="f search"><span>Search</span><input id="fq" type="search" value="${esc(filt.q)}" placeholder="A word, such as ER or vape" autocomplete="off"></label><div class="chips">${GT.GROUPS.map(([k, n]) => `<button type="button" class="chip${dcat === k ? ' on' : ''}" aria-pressed="${dcat === k}" data-dcat="${k}">${n}</button>`).join('')}</div></div><div id="grid">${dictList()}</div></section>`;
+  }
+  function openWords(k) {
+    const d = $('#words'); d.innerHTML = `<div class="pk"><div class="pkh"><h2 id="wordsh">What these words mean</h2><button type="button" data-wclose>Close</button></div><div class="tgrid">${GT.HELP[k].map(id => termHTML(GT.T.find(x => x.id === id))).join('').replace(/ id="word-[^"]+"/g, '')}</div><p class="note"><a href="#dictionary" data-wclose>Open the whole dictionary</a></p></div>`;
+    if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+  }
+  const shut = d => { if (d.close) d.close(); else d.removeAttribute('open'); };
+  // Search everything from the top bar: pages, characters, weapons, sets and words.
+  function findHTML(q) {
+    q = q.trim().toLowerCase();
+    const row = (href, pic, t, sub) => `<a class="fr" href="${href}">${pic}<span><b>${esc(t)}</b><small>${esc(sub)}</small></span></a>`;
+    const pic = x => `<span class="pic r${x.rank || x.rarity}">${img(x.icon, '')}</span>`;
+    const by = (list, n) => list.map(x => { const t = bare(x.name).toLowerCase(); return [t.startsWith(q) ? 0 : t.split(/[\s-]+/).some(w => w.startsWith(q)) ? 1 : t.includes(q) ? 2 : 9, x]; }).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0]).slice(0, n).map(x => x[1]);
+    if (!L) return '<p class="note">Still loading. Try again in a moment.</p>';
+    const groups = q ? [
+      ['Characters', by(L.chars, 6).map(c => row('#character/' + c.id, pic(c), c.name, `${c.el}, ${c.wname}`))],
+      ['Weapons', by(L.weapons, 5).map(w => row('#weapon/' + w.id, pic(w), w.name, `${w.rank}★ ${w.tname}`))],
+      ['Artifact sets', by(L.sets, 5).map(s => row('#artifacts/' + s.id, pic(s), s.name, s.two || s.one))],
+      ['Dictionary', GT.find(q).slice(0, 5).map(x => row('#dictionary/' + x.id, termPic(x), x.t, x.d))]
+    ] : [['Newest characters', L.chars.filter(plain).slice(0, 6).map(c => row('#character/' + c.id, pic(c), c.name, `${c.el}, ${c.wname}`))]];
+    return groups.filter(g => g[1].length).map(([n, r]) => `<section><h3>${n}</h3>${r.join('')}</section>`).join('') || '<p class="note">Nothing matches. Check the spelling, or try part of the name.</p>';
+  }
+  function openFind() {
+    const d = $('#find'); if (d.open) return; toggleMenu(false);
+    d.innerHTML = `<div class="fd"><div class="fdh"><label class="vh" for="findq">Search the site</label><input id="findq" type="search" placeholder="Search characters, weapons, artifacts and words" autocomplete="off"><button type="button" data-wclose>Close</button></div><div id="findr">${findHTML('')}</div></div>`;
+    if (d.showModal) d.showModal(); else d.setAttribute('open', ''); $('#findq').focus();
+  }
+  function toggleMenu(on) { const h = $('.top'), b = $('#menub'); h.classList.toggle('open', on); b.setAttribute('aria-expanded', on); b.setAttribute('aria-label', on ? 'Close the menu' : 'Open the menu'); }
+  // How many characters are in the team, next to Calculator in the top bar.
+  function navTeam() { const n = $('#navteam'); if (!n || !S) return; const k = S.team.filter(m => m.aid).length; n.hidden = !k; n.innerHTML = `${k}<span class="vh"> in your team</span>`; }
   function aboutHTML() { return $('#about-tpl').innerHTML; }
 
   // ---------- landing page ----------
@@ -1403,6 +1494,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     if (view === 'characters') g.innerHTML = charsGrid();
     if (view === 'weapons') g.innerHTML = weaponsList();
     if (view === 'artifacts') g.innerHTML = setsList();
+    if (view === 'dictionary') g.innerHTML = dictList();
     document.querySelectorAll('.filters .chip').forEach(b => {
       const on = (b.dataset.fel && filt.el === b.dataset.fel) || (b.dataset.fwt && filt.wt === b.dataset.fwt) || (b.dataset.fr && filt.r === +b.dataset.fr);
       b.classList.toggle('on', !!on); b.setAttribute('aria-pressed', !!on);
@@ -1411,18 +1503,18 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
 
   // ---------- picker dialog ----------
   let pick = null;
-  function openPicker(kind, i, multi) {
+  function openPicker(kind, i, multi, key) {
     const dlg = $('#pick');
-    pick = { kind, i, multi: !!multi, first: i };
+    pick = { kind, i, multi: !!multi, first: i, key };
     Object.assign(filt, { q: '', el: '', wt: '', r: 0 });
     const m = S.team[i], c = charOf(m);
     if (kind === 'weapon' && c) filt.wt = c.weapon;
     const chips = kind === 'char'
       ? CEL.map(e => `<button type="button" class="chip" aria-pressed="false" data-fel="${e}"><span class="dot" style="--el:${ELV(e)}"></span>${e}</button>`).join('')
       : [5, 4, 3].map(r => `<button type="button" class="chip" aria-pressed="false" data-fr="${r}">${r}★</button>`).join('');
-    dlg.innerHTML = `<div class="pk"><div class="pkh"><h2 id="pkt">${kind === 'char' ? (multi ? 'Pick your team' : 'Choose a character') : `Choose a weapon for ${esc(c.name)}`}</h2>${multi ? '<div class="pkteam" id="pkteam" aria-live="polite"></div>' : ''}<button type="button" class="${multi ? 'pri' : ''}" data-close>${multi ? 'Done' : 'Close'}</button></div>
-      <div class="filters"><label class="f search"><span>Search</span><input id="fq" type="search" placeholder="Name" autocomplete="off"></label><div class="chips">${chips}</div></div>
-      <div class="${kind === 'char' ? 'cgrid' : 'wgrid'}" id="pgrid"></div></div>`;
+    dlg.innerHTML = `<div class="pk"><div class="pkh"><h2 id="pkt">${kind === 'char' ? (multi ? 'Pick your team' : 'Choose a character') : `Choose ${kind === 'set' ? 'an artifact set' : 'a weapon'} for ${esc(c.name)}`}</h2>${multi ? '<div class="pkteam" id="pkteam" aria-live="polite"></div>' : ''}<button type="button" class="${multi ? 'pri' : ''}" data-close>${multi ? 'Done' : 'Close'}</button></div>
+      <div class="filters"><label class="f search"><span>Search</span><input id="fq" type="search" placeholder="Name" autocomplete="off"></label><div class="chips">${chips}</div></div>${kind === 'set' ? `<p class="note">Best first. The percentage is how much your team's DPS would change, with the effects this character can use.</p>` : ''}
+      <div class="${kind === 'char' ? 'cgrid' : kind === 'set' ? 'sgrid' : 'wgrid'}" id="pgrid"></div></div>`;
     renderPick();
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
     const q = $('#fq', dlg); if (q && matchMedia('(pointer:fine)').matches) q.focus();
@@ -1431,6 +1523,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     const g = $('#pgrid'); if (!g || !pick) return;
     const pt = $('#pkteam'); if (pt) pt.innerHTML = S.team.map(m => { const c = charOf(m); return c ? `<span class="pic sm r${c.rank}">${img(c.icon, c.name)}</span>` : '<span class="pic sm empty"></span>'; }).join('') + `<span class="vh">${filled().length} of 4 picked</span>`;
     if (pick.kind === 'char') g.innerHTML = charsGrid(pick);
+    else if (pick.kind === 'set') g.innerHTML = setsPick();
     else {
       const list = L.weapons.filter(w => w.type === filt.wt && (!filt.q || w.name.toLowerCase().includes(filt.q.toLowerCase())) && (!filt.r || w.rank === filt.r));
       g.innerHTML = list.map(w => `<button type="button" class="wi-b" data-pick="${w.id}"><span class="pic r${w.rank}">${img(w.icon, '')}</span><span><b>${esc(w.name)}</b><small>${stars(w.rank)}${w.sp ? ' · ' + esc(D.PNAME[w.sp]) : ''}</small></span></button>`).join('') || '<p class="note">No weapons match.</p>';
@@ -1439,6 +1532,20 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
       const on = (b.dataset.fel && filt.el === b.dataset.fel) || (b.dataset.fwt && filt.wt === b.dataset.fwt) || (b.dataset.fr && filt.r === +b.dataset.fr);
       b.classList.toggle('on', !!on); b.setAttribute('aria-pressed', !!on);
     });
+  }
+  // Every set worn by this character in turn, to see what each does to the team's DPS.
+  function rankSets(i, key) {
+    const tot = id => trial(s => { const m = s.team[i]; m.a[key] = id; m.fx = noSetFx(m.fx); }).tot, now = computeAll().tot;
+    return new Map(L.sets.filter(s => s.two).map(s => [s.id, now > 0 ? tot(s.id) / now - 1 : 0]));
+  }
+  const noSetFx = fx => Object.fromEntries(Object.entries(fx || {}).filter(([k]) => !k.startsWith('s-')));
+  function setsPick() {
+    const m = S.team[pick.i], c = charOf(m), cur = m.a[pick.key], four = pick.key === 's1' && m.a.mode === '4';
+    const rank = pick.rank || (pick.rank = rankSets(pick.i, pick.key)), q = filt.q.toLowerCase();
+    const list = L.sets.filter(s => s.two && (!q || (s.name + ' ' + s.two + ' ' + s.four).toLowerCase().includes(q)) && (!filt.r || s.rarity === filt.r)).sort((a, b) => rank.get(b.id) - rank.get(a.id) || b.rarity - a.rarity);
+    const diff = s => { if (s.id === cur) return '<em class="on">Wearing</em>'; const d = rank.get(s.id) * 100; return `<em class="${d >= 0.05 ? 'up' : d <= -0.05 ? 'down' : ''}">${d >= 0.05 ? '+' : d <= -0.05 ? '−' : ''}${Math.abs(d).toFixed(1)}%</em>`; };
+    return list.map(s => `<button type="button" class="sp" data-pick="${s.id}"${s.id === cur ? ' aria-current="true"' : ''}><span class="pic r${s.rarity}">${img(s.icon, '')}</span><span class="sp-t"><span class="sp-n"><b>${esc(s.name)}</b>${diff(s)}</span><span><b>2</b> ${esc(s.two)}</span>${four ? `<span><b>4</b> ${esc(s.four)}</span>${setNeeds(s.name, m, c) ? `<span class="miss">Not counted: ${esc(setNeeds(s.name, m, c))}.</span>` : ''}` : ''}</span></button>`).join('')
+      + (cur && !q ? '<button type="button" class="sp none" data-pick="none"><span class="pic empty" aria-hidden="true"></span><span class="sp-t"><b>No set</b><span>Five pieces that don\'t match</span></span></button>' : '') || '<p class="note">No sets match.</p>';
   }
   function closePicker() { const d = $('#pick'); if (d.close) d.close(); else d.removeAttribute('open'); pick = null; }
   async function choose(id) {
@@ -1457,6 +1564,12 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     }
     closePicker();
     const m = S.team[i];
+    if (kind === 'set') {
+      m.a[p.key] = id === 'none' ? '' : id; m.fx = noSetFx(m.fx); if (!m.a.s1) { m.a.s1 = m.a.s2; m.a.s2 = ''; m.a.mode = '4'; }
+      renderCalcParts(); commit();
+      const t = document.querySelector(`[data-a="picks"][data-k="${p.key}"]`) || document.querySelector('[data-a="picks"]'); if (t) t.focus({ preventScroll: true });
+      return;
+    }
     if (kind === 'char') await setChar(i, id);
     else { m.w.id = id; m.w.r = GW.refine(L.weapons.find(w => w.id === id) || { rank: 5 }); m.fx = Object.fromEntries(Object.entries(m.fx || {}).filter(([k]) => !k.startsWith('w-'))); await ensure(m); const w = WP[id]; if (w) m.w.lv = w.maxCap < 90 ? `${w.maxCap}/${w.maxCap}` : '90/90'; }
     renderCalcParts(); commit();
@@ -1499,7 +1612,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
   }
 
   // ---------- router ----------
-  const NAV = ['home', 'calc', 'characters', 'weapons', 'artifacts', 'about'];
+  const NAV = ['home', 'calc', 'characters', 'weapons', 'artifacts', 'dictionary', 'about'];
   let introDone = false;
   async function render() {
     const v = $('#view');
@@ -1526,6 +1639,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     if (view === 'characters') { await swap(() => { nav(); v.innerHTML = charsHTML(); }); document.title = 'Characters · Genshin DPS Calculator'; return; }
     if (view === 'weapons') { await swap(() => { nav(); v.innerHTML = weaponsHTML(); }); document.title = 'Weapons · Genshin DPS Calculator'; return; }
     if (view === 'artifacts') { await swap(() => { nav(); v.innerHTML = setsHTML(); }); document.title = 'Artifact sets · Genshin DPS Calculator'; return; }
+    if (view === 'dictionary') { await swap(() => { nav(); v.innerHTML = dictHTML(); }); document.title = 'Dictionary · Genshin DPS Calculator'; return; }
     if (view === 'character') {
       nav();
       if (!CH[arg]) v.innerHTML = loadingHTML('Opening character');
@@ -1548,10 +1662,12 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     if (h.startsWith('build=')) { await importCode(h.slice(6)); history.replaceState(null, '', location.pathname + location.search + '#calc'); view = 'calc'; await render(); return; }
     const [v, a] = h.split('/');
     view = (v === 'character' || v === 'weapon') && a ? v : NAV.includes(v) ? v : 'home';
-    arg = a || '';
+    arg = a || ''; dcat = ''; toggleMenu(false); ['#find', '#words'].forEach(s => { const d = $(s); if (d && d.open) shut(d); });
     Object.assign(filt, { q: '', el: '', wt: '', r: 0 });
     await render();
     if (h) window.scrollTo(0, 0);
+    const at = arg && (view === 'artifacts' || view === 'dictionary') && document.getElementById((view === 'artifacts' ? 'set-' : 'word-') + arg);
+    if (at) { at.scrollIntoView({ block: 'center', behavior: 'instant' }); at.classList.add('hit'); }
   }
 
   // ---------- share ----------
@@ -1857,6 +1973,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
 
   document.addEventListener('input', e => {
     const el = e.target;
+    if (el.id === 'findq') { $('#findr').innerHTML = findHTML(el.value); return; }
     if (el.id === 'fq') { filt.q = el.value; if (pick) renderPick(); else refreshGrid(); return; }
     if (!S) return;
     if (el.id === 'sheetrx') { sheetRx[S.team[S.sel].id] = el.value; update(); return; }
@@ -1941,6 +2058,11 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     if (b.id === 'updismiss') { b.closest('.upbar')?.remove(); return; }
     if ('close' in b.dataset) { closePicker(); return; }
     // the constellation buttons and talent steppers set their hidden select, which saves through the change handler
+    if (b.dataset.words) { openWords(b.dataset.words); return; }
+    if (b.dataset.wclose != null) { shut(b.closest('dialog')); return; }
+    if (b.dataset.dcat) { dcat = dcat === b.dataset.dcat ? '' : b.dataset.dcat; $('#grid').innerHTML = dictList(); document.querySelectorAll('[data-dcat]').forEach(x => { const on = x.dataset.dcat === dcat; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); return; }
+    if (b.id === 'findb') { openFind(); return; }
+    if (b.id === 'menub') { toggleMenu(!$('.top').classList.contains('open')); return; }
     if (b.dataset.setsel || b.dataset.step) {
       const s = document.getElementById(b.dataset.setsel || b.dataset.step); if (!s) return;
       const v = b.dataset.setsel ? b.dataset.v : String(clamp(+s.value + +b.dataset.d, 1, 10));
@@ -2026,6 +2148,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     const a = b.dataset.a, id = b.dataset.id;
     if (a === 'pickc') { openPicker('char', +b.dataset.i); return; }
     if (a === 'pickw') { openPicker('weapon', S.sel); return; }
+    if (a === 'picks') { openPicker('set', S.sel, false, b.dataset.k); return; }
     if (a === 'clearc') { const i = +b.dataset.i, m = S.team[i]; S.hits = S.hits.filter(h => h.c !== m.id); S.hits.forEach(h => { delete h.co[m.id]; }); S.team[i] = MEMBER(i); renderCalcParts(); commit(); say('Slot emptied. Undo brings it back.'); return; }
     if (a === 'equipw') {
       const i = +b.dataset.i, m = S.team[i]; if (!m || !charOf(m)) return;
@@ -2097,6 +2220,17 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
   $('#pick').addEventListener('click', e => { if (e.target === e.currentTarget) closePicker(); });
   $('#pick').addEventListener('close', () => { if ($('#pick').open) return; /* already open again: this event is late */ pick = null; if (S && view === 'calc' && !S.team[S.sel].aid && S.team.some(m => m.aid)) renderCalcParts(); });
   addEventListener('hashchange', onRoute);
+  ['#find', '#words'].forEach(s => $(s).addEventListener('click', e => { if (e.target === e.currentTarget || e.target.closest('a')) shut($(s)); }));
+  addEventListener('keydown', e => {
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
+    if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey)) { if ($('#loader') || document.querySelector('dialog[open]')) return; e.preventDefault(); openFind(); return; }
+    if (e.key === 'Escape' && $('.top').classList.contains('open')) { toggleMenu(false); $('#menub').focus(); return; }
+    // in the search, the arrow keys move through the results and Enter opens the first one
+    const f = $('#find'); if (!f.open) return; const rows = [...f.querySelectorAll('.fr')], i = rows.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' && rows.length) { e.preventDefault(); rows[Math.min(rows.length - 1, i + 1)].focus(); }
+    else if (e.key === 'ArrowUp' && i >= 0) { e.preventDefault(); (i ? rows[i - 1] : $('#findq')).focus(); }
+    else if (e.key === 'Enter' && e.target.id === 'findq' && rows.length) { e.preventDefault(); rows[0].click(); }
+  });
   addEventListener('claude:export', e => e.detail && e.detail.setRows && e.detail.setRows('#hits', window.__rows || []));
 
   // ---------- loading screen ----------

@@ -1,8 +1,9 @@
 {
-  "version": "2.7.0",
+  "version": "2.8.0",
   "notes": [
-    "Zhongli and Neuvillette share the landing page, with their official videos and their DPS",
-    "3D stone and water move around the pair"
+    "artifact sets have photos, their effects and a best-first list for your character",
+    "a dictionary explains 77 Genshin words, and search finds anything on the site",
+    "Zhongli and Neuvillette share the landing page in 3D, with their official videos"
   ],
   "maintenance": {
     "on": false,

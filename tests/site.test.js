@@ -30,6 +30,12 @@ test('site.json is complete and every video ID is valid', () => {
 test('the featured pair are two characters with a video', () => {
   const v = JSON.parse(read('site.json')).videos; assert.equal(v.duo.length, 2); v.duo.forEach(d => { assert.ok(v.characters[d.name], d.name); assert.ok(Number.isInteger(d.start) && d.start >= 0); });
 });
+test('the dictionary is complete and easy to search', () => {
+  const { GT } = load('dictionary.js'), ids = GT.T.map(x => x.id), groups = GT.GROUPS.map(g => g[0]);
+  assert.equal(new Set(ids).size, ids.length); GT.T.forEach(x => { assert.ok(x.t && x.d.length > 15 && x.pic, x.id); assert.ok(groups.includes(x.g), x.id); if (x.pic.pc) assert.ok(GT.PIECE[x.pic.pc], x.id); });
+  Object.values(GT.HELP).flat().forEach(id => assert.ok(ids.includes(id), id));
+  assert.equal(GT.find('er')[0].id, 'er'); assert.equal(GT.find('vape')[0].id, 'vape'); assert.equal(GT.find('feather')[0].id, 'plume'); assert.equal(GT.find('zzzz').length, 0);
+});
 test('every file the pages load exists, and no inline scripts slip past the security policy', () => {
   for (const page of ['index.html', 'admin.html']) {
     const html = read(page);
