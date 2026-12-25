@@ -13,14 +13,18 @@ Built with Claude Code: I set the direction and the design, reviewed every versi
 - **Damage of every hit and What should I upgrade next:** every talent hit's damage with your build, the next substat roll ranked by DPS gained, and a search over all main-stat combinations.
 - **Team buffs switch themselves on** when a support is in the team or someone wears the set, using the supports' real stats and talent levels. The results list every buff that's counted.
 - **Import:** load your real builds from a GOOD file (Genshin Optimizer, Inventory Kamera, Irminsul).
+- **Artifact set picker:** every set with its photo and effects, ordered by what it does to your team's DPS. A 4-piece effect only counts if that character and team can trigger it, and the list says what's missing when they can't.
 - **Compare two teams side by side:** team DPS, each character's share and the difference, for the team on screen or any saved team.
 - **Saved teams, share links, undo and redo.**
 - **Characters:** every playable character with base stats at every level, talent multipliers for every talent level, passives and constellations. Each page opens with the character's official trailer or demo playing muted as the header intro (111 characters), with a button to watch it with sound; the few launch characters without a wide official video show their splash art.
 - **Weapons:** a page for every weapon with its wish art, stats at every level, passive at R1–R5 with the bonuses the calculator applies, ascension materials and Mora per phase, refinement costs, who can wield it, its story, and one-click equip.
-- **Artifacts:** every set with its 2-piece and 4-piece effects.
+- **Artifacts:** every set with photos of all its pieces and its 2-piece and 4-piece effects.
+- **Dictionary:** 77 words players use, from CRIT Rate to hypercarry, in plain English with pictures. The ? on each calculator card explains the words on that card.
+- **Search:** press / or Ctrl+K anywhere to find a character, weapon, artifact set or word.
 - **3D landing page:** a meadow at dusk under a great tree, with grass and leaves moving in the wind, glowing flowers and fireflies in the featured character's element colour, light shafts, drifting petals and bloom. It's all generated in code with three.js, with no models or textures to download. It draws only while it's on screen, lowers its own detail on slow devices, and holds still for anyone who prefers reduced motion.
 - **3D loading intro:** a gold celestial globe, an astrolabe ring of the seven official element emblems, the chosen element's star chart, and a dive into its light where a random 5★ character is revealed. Built with three.js; a 2D version runs where WebGL isn't available, it plays once a day on the landing page, shared links and direct links skip it, and it's skipped for anyone who prefers reduced motion.
 - **Official trailers:** the landing page has a gallery of official trailers, and plays the latest version trailer behind the headline where the 3D scene isn't available, all embedded from the official Genshin Impact YouTube channel.
+- **Featured pair:** Zhongli and Neuvillette split the landing page on a slant, each with their official character video playing muted. Point at one and that side widens; the videos load only while the feature is on screen, and splash art shows for anyone who prefers reduced motion. Each side shows that character's DPS alone, worked out live by the calculator, and adds them to your team in one tap. Around the pair, 3D stones and twisting water reach past the frame; they're generated in code with three.js, draw only while on screen, and the section works the same without them.
 - **Endgame guides:** Spiral Abyss and Stygian Onslaught videos in the footer, with links to the newest guides on YouTube.
 - **Admin page:** change videos and guides, start or end maintenance and announce versions from `admin.html` (see below).
 
@@ -39,6 +43,8 @@ Character, weapon and artifact data and images load live from [Project Amber](ht
 | `js/good.js` | Reads build files from Genshin Optimizer and scanners |
 | `js/rotations.js` | The 20-second rotation, usual set and main stats of every character |
 | `js/data.js` | Loads and parses data from Project Amber, computes stats from growth curves, and reads effects out of constellation and passive text |
+| `js/dictionary.js` | The dictionary's words, meanings and pictures |
+| `js/duo3d.js` | The 3D stone and water around the featured pair |
 | `js/app.js` | Views, state, saving, share links, videos, maintenance and update checks |
 | `js/weapons.js` | Weapon passives that need more than their text to read, and each character's default 4★ weapon |
 | `js/home3d.js` | The 3D meadow behind the landing page |
@@ -96,7 +102,7 @@ Everything you'll want to change later lives in `site.json`, and `admin.html` is
 
 - **Start or end maintenance** with one button each. Add a message and a "back at" time; visitors see the maintenance screen with a countdown within about a minute, and it lifts the same way.
 - **Announce a new version:** press **Next version**, write what's new (one line each) and save. Anyone with the site open gets "Version … is ready. Refresh to update.", and returning visitors see the notes once.
-- **Change the landing trailer, the trailer gallery, each character's intro video and the endgame guides.** Paste any YouTube link; the page pulls out the video ID and shows its thumbnail, and refuses to save a link it can't read.
+- **Change the landing trailer, the featured pair, the trailer gallery, each character's intro video and the endgame guides.** Paste any YouTube link; the page pulls out the video ID and shows its thumbnail, and refuses to save a link it can't read.
 
 **Save to GitHub** commits `site.json` to your repository, and GitHub Pages republishes the site in about a minute. If `site.json` changed on GitHub since you loaded it, the page asks before overwriting. Without a token you can still edit and press **Download site.json**, then upload that file to the repository yourself.
 
@@ -172,6 +178,6 @@ This took the most rounds.
 
 - Automated tests cover the damage formulas, build-file import, the hand-written data and `site.json`. Whole-team DPS is still compared with the simulator by hand.
 - Reading bonuses out of constellation and passive text is a heuristic. It skips anything it can't read with confidence, and assumes effects are active with full stacks.
-- Rotations are estimates. They were tuned on 306 teams from [gcsim](https://gcsim.app/), then checked on 130 teams that weren't used for tuning, with the same builds copied in: the median result is 94% of the simulated DPS, and half of the teams land between 82% and 106%. Odette, Sandrone, Zibai, Illuga, Alyosha and the Cryo Traveler were then set against another 31 gcsim teams, and the median went from 70% to 82%; those teams were used for the fixes, so expect a little less elsewhere. Eleven characters, mostly from Snezhnaya, still haven't been checked this way, and the results say so when one of them is in the team. Use it to compare builds and teams, not as an exact in-game number.
+- Rotations are estimates. Hit counts, reaction counts and buff uptimes come from 586 teams in [gcsim](https://gcsim.app/). They were then checked on 131 other teams that weren't used, with the same builds copied in: the median result is 100% of the simulated DPS, 81% of the teams land within 20%, and 76% of the individual characters land within 30%. In version 2.8 those were 93%, 60% and 65%. Known weak spots: Razor and Chasca still read low, and Thoma, Barbara and Jahoda on the field are off because few simulated teams use them that way. Eleven characters, mostly from Snezhnaya, haven't been checked this way, and the results say so when one of them is in the team.
 - 4-piece set effects assume you use the set as intended, usually with full stacks. The main damage passives count, but some smaller extra hits don't.
 - The site depends on Project Amber for game data; if that site is down, the calculator can't load characters.

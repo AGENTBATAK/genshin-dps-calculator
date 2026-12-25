@@ -149,6 +149,9 @@
         if (!(/DMG/i.test(ln.label) || /(Charged Attack|Aimed Shot|Plunge|-Hit|DoT)\b/i.test(ln.label)) || SKIP_LABEL.test(ln.label)) return;
         const alts = parseValue(ln.tmpl);
         if (!alts) return;
+        // "5%/6% Max HP" names the stat once, after the last value, but it goes for every value on the line
+        const last = alts[alts.length - 1], one = last.length && last.every(c => c.stat === last[0].stat) ? last[0].stat : 'atk';
+        if (alts.length > 1 && one !== 'atk' && !/ATK/.test(ln.tmpl)) alts.forEach(comps => { if (comps.every(c => c.stat === 'atk')) comps.forEach(c => { c.stat = one; }); });
         const labels = altLabels(ln.label, alts.length);
         alts.forEach((comps, ai) => {
           const groups = {};
@@ -183,7 +186,7 @@
     const r = { c3: null, c5: null };
     [[2, 'c3'], [4, 'c5']].forEach(([i, k]) => {
       const t = clean(d.constellation && d.constellation[i] && d.constellation[i].description);
-      const s = t.split(/\n|\.\s/).find(x => /by 3/.test(x) && /Level/i.test(x));
+      const s = /Level/i.test(t) && (t.match(/Increases the Level of [\s\S]*? by 3/i) || [])[0];
       if (!s) return;
       const hit = talents.find(x => x.slot !== 'alt' && s.includes(x.name));
       r[k] = hit ? hit.slot : /Normal Attack/.test(s) ? 'na' : /Elemental Skill/.test(s) ? 'sk' : /Elemental Burst/.test(s) ? 'bu' : null;

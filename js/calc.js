@@ -19,7 +19,7 @@
   const TRANS = {
     Swirl: { k: 0.6, el: null }, Overloaded: { k: 2.75, el: 'Pyro' }, Superconduct: { k: 1.5, el: 'Cryo' },
     'Electro-Charged': { k: 2, el: 'Electro' }, Shattered: { k: 3, el: 'Physical' }, Burning: { k: 0.25, el: 'Pyro' },
-    Bloom: { k: 2, el: 'Dendro' }, Hyperbloom: { k: 3, el: 'Dendro' }, Burgeon: { k: 3, el: 'Dendro' }
+    Bloom: { k: 2, el: 'Dendro' }, Hyperbloom: { k: 3, el: 'Dendro' }, Burgeon: { k: 3, el: 'Dendro' }, 'Sea-Dyed Foam': { k: 0, el: 'Physical' }
   };
   const LSD = {
     'Lunar-Charged': { k: 3, el: 'Electro' }, 'Lunar-Bloom': { k: 1, el: 'Dendro' }, 'Lunar-Crystallize': { k: 1.6, el: 'Geo' },
@@ -76,6 +76,7 @@
   const rxd = (f, t) => at(f.rxd, String(t).replace(/ \(.*/, ''));  // the character's own bonus for that Lunar or Stellar reaction
   // h: hit row. sc: scaling in % {atk,hp,def,em}. team: [{id, st}] where st = final stats.
   // st: {lvl, el, atk, hp, def, em, cr, cd (fractions), dmg:{Element: fraction}, all, cat:{na,ca,plunge,skill,burst}}
+  //     ecd: extra CRIT DMG by element, rxt: extra reaction bonus by reaction
   // E: enemy {lvl, dr, di, red, res:{el:%}, shred:{el:%}}
   // A row can react on only some of its hits: rxs is that share, and the average blends reacting and plain hits.
   function hit(h, sc, team, E) {
@@ -112,16 +113,16 @@
     const base = ((sc.atk || 0) * f.atk + (sc.hp || 0) * f.hp + (sc.def || 0) * f.def + (sc.em || 0) * f.em) / 100;
     let r, el = h.el;
     if (h.kind === 'talent') {
-      let flat = h.flat + (el === 'Geo' ? num(f.geoF) : 0), amp = 1;
+      let flat = h.flat + (el === 'Geo' ? num(f.geoF) : 0) + num(h.xf), amp = 1;   // xf: flat DMG this hit gets from teammates, such as Icy Quills
       const ak = ampK(h.rx, el), ck = catK(h.rx, el);
-      if (ak) amp = ak * (1 + emAmp(f.em) + h.rxb / 100);
-      if (ck) flat += ck * lvm(f.lvl) * (1 + emCat(f.em) + h.rxb / 100);
+      if (ak) amp = ak * (1 + emAmp(f.em) + h.rxb / 100 + at(f.rxt, h.rx));
+      if (ck) flat += ck * lvm(f.lvl) * (1 + emCat(f.em) + h.rxb / 100 + at(f.rxt, h.rx));
       const db = Math.max(0, 1 + (f.dmg[el] || 0) + f.all + (f.cat[h.cat] || 0) + h.bonus / 100 - E.red / 100);
       const nc = (base * h.bm / 100 + flat) * db * (1 + h.elev / 100) * defMult(f.lvl, E.lvl, E.dr / 100, (E.di + h.ign) / 100) * res(el) * amp;
-      r = crit(nc, f.cr + (f.ccr[h.cat] || 0) + h.cr / 100, f.cd + h.cd / 100);
+      r = crit(nc, f.cr + (f.ccr[h.cat] || 0) + h.cr / 100, f.cd + at(f.ecd, el) + h.cd / 100);
     } else if (h.kind === 'trans') {
       const t = TRANS[h.type]; el = transEl(h);
-      let b = t.k * lvm(f.lvl) * (1 + emTr(f.em) + h.rxb / 100) + h.rf + at(f.rfl, h.type), amp = 1;
+      let b = t.k * lvm(f.lvl) * (1 + emTr(f.em) + h.rxb / 100 + at(f.rxt, h.type)) + h.rf + at(f.rfl, h.type), amp = 1;
       const ak = ampK(h.chain, el);
       if (ak) amp = ak * (1 + emAmp(f.em) + h.cb / 100);
       if (h.chain === 'aggravate' && el === 'Electro') b += 1.15 * lvm(f.lvl) * (1 + emCat(f.em) + h.cb / 100);

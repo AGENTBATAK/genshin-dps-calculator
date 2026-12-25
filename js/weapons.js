@@ -54,7 +54,7 @@
     'Royal Bow': { fx: [['cr', 1, 1.5, 'average stacks']] }, 'Royal Greatsword': { fx: [['cr', 1, 1.5, 'average stacks']] }, 'Royal Grimoire': { fx: [['cr', 1, 1.5, 'average stacks']] }, 'Royal Longsword': { fx: [['cr', 1, 1.5, 'average stacks']] }, 'Royal Spear': { fx: [['cr', 1, 1.5, 'average stacks']] },
     'Sacrificial Jade': { fx: [['hpP', 1, 1, 'for 10s after coming on the field'], ['em', EM, 1, 'for 10s after coming on the field']] },
     'Scion of the Blazing Sun': { fx: [['ca', 2, 1, 'after a Charged Attack']], hit: [2, 1, 'atk'] },
-    'Sequence of Solitude': { hit: [1.3, 1, 'hp'] }, 'Ash-Graven Drinking Horn': { hit: [1.3, 1, 'hp'] },
+    'Sequence of Solitude': { hit: [1, 1, 'hp'] }, 'Ash-Graven Drinking Horn': { hit: [1.3, 1, 'hp'] },
     'Serpent Spine': { fx: [['all', 1, 5, 'five stacks']] },
     'Silverdawn': { fx: [['atkP', 1, 1, 'after a skill or burst']] },
     'Silvershower Heartstrings': { fx: [['hpP', 3, 1, 'three stacks']] },

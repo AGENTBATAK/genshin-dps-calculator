@@ -27,6 +27,15 @@ test('site.json is complete and every video ID is valid', () => {
   const s = JSON.parse(read('site.json')); assert.match(s.version, /^\d+\.\d+\.\d+$/); assert.ok(s.notes.length); assert.equal(typeof s.maintenance.on, 'boolean');
   [s.videos.hero, ...s.videos.gallery.map(v => v.id), ...Object.values(s.videos.characters)].forEach(id => assert.match(id, /^[\w-]{11}$/));
 });
+test('the featured pair are two characters with a video', () => {
+  const v = JSON.parse(read('site.json')).videos; assert.equal(v.duo.length, 2); v.duo.forEach(d => { assert.ok(v.characters[d.name], d.name); assert.ok(Number.isInteger(d.start) && d.start >= 0); });
+});
+test('the dictionary is complete and easy to search', () => {
+  const { GT } = load('dictionary.js'), ids = GT.T.map(x => x.id), groups = GT.GROUPS.map(g => g[0]);
+  assert.equal(new Set(ids).size, ids.length); GT.T.forEach(x => { assert.ok(x.t && x.d.length > 15 && x.pic, x.id); assert.ok(groups.includes(x.g), x.id); if (x.pic.pc) assert.ok(GT.PIECE[x.pic.pc], x.id); });
+  Object.values(GT.HELP).flat().forEach(id => assert.ok(ids.includes(id), id));
+  assert.equal(GT.find('er')[0].id, 'er'); assert.equal(GT.find('vape')[0].id, 'vape'); assert.equal(GT.find('feather')[0].id, 'plume'); assert.equal(GT.find('zzzz').length, 0);
+});
 test('every file the pages load exists, and no inline scripts slip past the security policy', () => {
   for (const page of ['index.html', 'admin.html']) {
     const html = read(page);
@@ -41,4 +50,17 @@ test('the import map still matches the hash in the security policy', () => {
 test('base damage bonuses of Lunar and Stellar reactions add up', () => {
   assert.equal(GR.base('Stellar-Conduct', ['Odette', 'Sandrone']), 28); assert.equal(GR.base('Stellar Swirl (Lv. 1)', ['Odette', 'Traveler (Cryo)']), 21);
   assert.equal(GR.base('Lunar-Crystallize', ['Zibai', 'Columbina']), 21); assert.equal(GR.base('Lunar-Charged', ['Zibai']), 0); assert.equal(GR.base('Overloaded', ['Odette']), 0);
+});
+test('a talent line that names its stat once uses it for every value', () => {
+  const { GD } = load('calc.js', 'data.js'), promote = { 1: { description: ['1-Hit DMG|{param1:P}'], params: [1] } };
+  const sk = { 1: { description: ['Sword Dance/Whirling Steps 1-Hit DMG|{param1:F2P}/{param2:F2P} Max HP'], params: [0.05, 0.06] } };
+  const t = GD.parseTalents({ talent: { 0: { type: 0, name: 'a', promote }, 1: { type: 0, name: 'b', promote: sk } } }, 'Hydro', 'WEAPON_SWORD_ONE_HAND')[1];
+  assert.equal(JSON.stringify(t.entries.map(e => { const s = GD.entryScale(t, e, 1); return [Math.round(s.atk), Math.round(s.hp)]; })), '[[0,5],[0,6]]');
+});
+test('constellations raise the right talent even when its name has full stops', () => {
+  const { GD } = load('calc.js', 'data.js'), d = { constellation: { 2: { description: 'x' }, 4: { description: 'Increases the Level of Formule Phenomenale: Q.E.D. by 3.' } } };
+  assert.equal(GD.consBoost(d, [{ slot: 'bu', name: 'Formule Phenomenale: Q.E.D.' }]).c5, 'bu');
+});
+test('the character who attacks most is picked over supports', () => {
+  assert.ok(GR.field('Raiden Shogun') > GR.field('Bennett')); assert.ok(GR.field('Hu Tao') > GR.field('Zhongli')); assert.ok(GR.field('Diluc') > GR.field('Raiden Shogun')); assert.equal(GR.field('Xingqiu'), 0);
 });

@@ -40,6 +40,7 @@
   const cleanMv = mv => { const o = {}; if (mv && typeof mv === 'object') PIECES.forEach(p => { const v = parseFloat(mv[p]); if (Number.isFinite(v)) o[p] = v; }); return o; };
 
   // Common team buffs. fx returns stat adds in internal units (fractions for %, plain numbers for flat) or {shred}.
+  const ONFIELD = (r, m) => fieldOf() === m ? r : {}; // only the character on the field gets it
   const QB = [
     { id: 'nob', set: 'Noblesse Oblige', name: 'Noblesse Oblige (4-piece)', note: 'Party ATK +20% after the wearer uses their burst.', party: true, fx: () => ({ atkP: 0.2 }) },
     { id: 'mill', set: 'Tenacity of the Millelith', name: 'Tenacity of the Millelith (4-piece)', note: "Party ATK +20% after the wearer's skill hits.", party: true, fx: () => ({ atkP: 0.2 }) },
@@ -53,8 +54,8 @@
     { id: 'furnace', set: 'Heart of the Furnace', name: 'Heart of the Furnace (4-piece)', note: 'Party Stellar reaction DMG +50%.', party: true, fx: () => ({ stel: teamX().st ? 0.5 : 0 }) },
     { id: 'gleam', find: ms => teamX().lunar ? ms.find(m => GLEAM.some(s => has4(m, s))) : null, name: 'Gleaming Moon', note: "Party Lunar reaction DMG +10% for each different one of Night of the Sky's Unveiling and Silken Moon's Serenade.", party: true, fx: () => ({ lun: 0.1 * GLEAM.filter(s => filled().some(m => has4(m, s))).length }) },
     { id: 'zl', who: '10000030', name: "Zhongli's Jade Shield", note: 'Enemy RES −20% to every element while shielded characters attack.', fx: () => ({ shred: Object.fromEntries(ELS.map(e => [e, 20])) }) },
-    { id: 'ben', who: '10000032', name: 'Bennett: Fantastic Voyage', party: true, note: "Flat ATK = Bennett's base ATK (character + weapon) × his burst's ATK Bonus Ratio, +20% of base ATK at C1.",
-      fx: (q, x) => { const t = x.c.talents.find(s => s.slot === 'bu'); const r = D.talentNum(t, /ATK Bonus Ratio/i, effLv(x.m, x.c, 'bu')) + (x.m.con >= 1 ? 0.2 : 0); return { atk: x.ms.base.atk * r }; } },
+    { id: 'ben', who: '10000032', name: 'Bennett: Fantastic Voyage', party: true, note: "Flat ATK = Bennett's base ATK (character + weapon) × his burst's ATK Bonus Ratio, +20% of base ATK at C1. The field doesn't last the whole rotation, so 90% of it counts for the character on the field and 65% for the others.",
+      fx: (q, x) => { const t = x.c.talents.find(s => s.slot === 'bu'); const r = D.talentNum(t, /ATK Bonus Ratio/i, effLv(x.m, x.c, 'bu')) + (x.m.con >= 1 ? 0.2 : 0); return { atk: x.ms.base.atk * r }; }, per: (r, m) => ({ atk: (fieldOf() === m ? 0.9 : 0.65) * r.atk }) },
     { id: 'sara', who: '10000056', name: 'Kujou Sara: Tengu Juurai', note: "Flat ATK = Sara's base ATK × her skill's ATK Bonus Ratio.", one: true,
       fx: (q, x) => { const t = x.c.talents.find(s => s.slot === 'sk'); return { atk: x.ms.base.atk * D.talentNum(t, /ATK Bonus Ratio/i, effLv(x.m, x.c, 'sk')) }; } },
     { id: 'mona', who: '10000041', name: 'Mona: Omen', note: "Party DMG Bonus from Mona's burst. Counted at half, because Omen lasts only part of the rotation.", party: true,
@@ -102,7 +103,56 @@
     { id: 'polestar', find: ms => teamX().sc ? ms[0] : null, name: 'Polestar Field', note: 'Party Cryo and Electro DMG +36% and enemy Physical RES −40% inside the field Stellar-Conduct creates. Counted for 8 recorded hits; the range is 20% to 40%.', party: true, fx: () => ({ Cryo: 0.36, Electro: 0.36, shred: { Physical: 40 } }) },
     { id: 'durin', who: '10000123', name: 'Durin: Dragon of White Flame', note: "In a team without Hydro or Cryo: enemy RES −20% for Pyro and the element it reacts with, or −35% with two Hexerei characters.", fx: (q, x) => { const t = teamX(); if (!t.light) return {}; const v = t.hex ? 35 : 20, o = { Pyro: v }; ['Electro', 'Dendro', 'Geo'].forEach(e => { if (x.n[e]) o[e] = v; }); return x.n.Electro || x.n.Dendro || x.n.Geo || x.n.Anemo ? { shred: o } : {}; } },
     { id: 'fischl', who: '10000031', name: 'Fischl: Phantasmal Nocturne', note: 'With two Hexerei characters: ATK +22.5% after Overloaded, or Elemental Mastery +90 after Electro-Charged.', party: true, fx: (q, x) => teamX().hex ? { ...(x.n.Pyro ? { atkP: 0.225 } : {}), ...(x.n.Hydro ? { em: 90 } : {}) } : {} },
-    { id: 'suchex', who: '10000043', name: 'Sucrose: Sevenfold Transmutation', note: 'With two Hexerei characters: party DMG +5.7%.', party: true, fx: () => ({ all: teamX().hex ? 0.057 : 0 }) },
+    { id: 'suchex', who: '10000043', name: 'Sucrose: Sevenfold Transmutation', note: 'With two Hexerei characters: party DMG +5.7%, and Hexerei characters another 7.1%.', party: true, fx: () => ({ all: teamX().hex ? 0.057 : 0 }), per: (r, m) => ({ all: r.all + (HEX.includes(charOf(m).name) ? 0.071 : 0) }) },
+    { id: 'sucem', who: '10000043', name: 'Sucrose: Catalyst Conversion', note: 'Elemental Mastery +50 for characters of the swirled element. At C6, the party gets +20% DMG of that element.', party: true, notSelf: true, fx: (q, x) => ({ em: 50, ...(x.m.con >= 6 ? { [defEl()]: 0.2 } : {}) }), per: (r, m) => { const { em, ...o } = r; return charOf(m).el === defEl() ? r : o; } },
+    { id: 'albem', who: '10000038', name: 'Albedo: Homuncular Nature', note: 'Party Elemental Mastery +125 for 10 seconds after his burst, counted at half. With two Hexerei characters, party DMG +4% per 1,000 of his DEF, and Hexerei characters another 10%.', party: true, fx: (q, x) => ({ em: 62, all: teamX().hex ? 0.00004 * x.ms.st.def : 0 }), per: (r, m) => ({ ...r, ...(r.all ? { all: r.all * (HEX.includes(charOf(m).name) ? 3.5 : 1) } : {}) }) },
+    { id: 'quill', who: '10000063', name: 'Shenhe: Icy Quill', note: "Flat DMG from Shenhe's ATK on the party's Cryo hits, 9 per character every 20 seconds, and up to 15% more skill, burst or attack DMG, counted at about half.", party: true,
+      fx: (q, x) => ({ skill: 0.09, burst: 0.09, na: 0.07, ca: 0.07, plunge: 0.07, quota: { el: 'Cryo', n: 9, notBy: true, v: x.ms.st.atk * tn(x, 'sk', /^DMG Bonus/i), what: '9 Cryo hits each' } }) },
+    { id: 'yunjin', who: '10000064', name: 'Yun Jin: Flying Cloud Flag Formation', note: "Flat DMG from Yun Jin's DEF on the party's Normal Attacks, 30 hits per character. At C2, Normal Attack DMG +15%.", party: true,
+      fx: (q, x) => ({ na: x.m.con >= 2 ? 0.15 : 0, quota: { cat: ['na'], n: 30, v: x.ms.st.def * (tn(x, 'bu', /DMG Increase/i) + [0, 0.025, 0.05, 0.075, 0.115][Math.min(4, teamX().els)]), what: '30 Normal Attacks each' } }) },
+    { id: 'gorou2', who: '10000055', name: 'Gorou: Heedless of the Wind and Weather', note: "Party DEF +25% after his burst. At C6, party Geo CRIT DMG +10%, +20% or +40% with one, two or three Geo characters.", party: true, fx: (q, x) => ({ defP: 0.25, cdGeo: x.m.con >= 6 ? [0, 0.1, 0.2, 0.4][Math.min(3, x.n.Geo || 1)] : 0 }) },
+    { id: 'nichex', who: '10000131', name: "Nicole: Hexerei Projections", note: "With two Hexerei characters, a Hexerei character's Arcane Projections gain 300% of Nicole's ATK.", party: true, fx: (q, x) => teamX().hex && HEX.includes(charOf(fieldOf()).name) ? { quota: { name: 'Arcane Projection', n: 99, v: 3 * x.ms.st.atk, what: 'Arcane Projections' } } : {} },
+    { id: 'chev6', who: '10000090', name: 'Chevreuse: In Pursuit of Ending Evil', note: 'At C6, party Pyro and Electro DMG +20% per heal, up to 60%. Counted at 40%.', party: true, fx: (q, x) => x.m.con >= 6 ? { Pyro: 0.4, Electro: 0.4 } : {} },
+    { id: 'xl6', who: '10000023', name: 'Xiangling: Condensed Pyronado', note: 'At C6, party Pyro DMG +15% during Pyronado. Counted at 11%.', party: true, fx: (q, x) => x.m.con >= 6 ? { Pyro: 0.11 } : {} },
+    { id: 'ben6', who: '10000032', name: 'Bennett: Fire Ventures With Me', note: 'At C6, sword, claymore and polearm users in his field get Pyro DMG +15%.', party: true, fx: (q, x) => x.m.con >= 6 ? { Pyro: 0.15 } : {}, per: (r, m) => melee(charOf(m)) ? r : {} },
+    { id: 'sara6', who: '10000056', name: 'Kujou Sara: Sin of Pride', note: 'At C6, the character on the field gets Electro CRIT DMG +60%.', one: true, fx: (q, x) => x.m.con >= 6 ? { cdElectro: 0.6 } : {} },
+    { id: 'far6', who: '10000076', name: 'Faruzan: Hurricane Guard', note: "Flat DMG from 32% of Faruzan's base ATK on the party's Anemo hits. At C6, party Anemo CRIT DMG +40%.", party: true, fx: (q, x) => ({ cdAnemo: x.m.con >= 6 ? 0.4 : 0, quota: { el: 'Anemo', n: 18, v: 0.32 * x.ms.base.atk, what: 'Anemo hits' } }) },
+    { id: 'xq2', who: '10000025', name: 'Xingqiu: Rainbow Upon the Azure Sky', note: 'At C2, enemy Hydro RES −15%.', fx: (q, x) => x.m.con >= 2 ? { shred: { Hydro: 15 } } : {} },
+    { id: 'bei6', who: '10000024', name: 'Beidou: Bane of Evil', note: 'At C6, enemy Electro RES −15%.', fx: (q, x) => x.m.con >= 6 ? { shred: { Electro: 15 } } : {} },
+    { id: 'chong', who: '10000036', name: 'Chongyun: Rimechaser Blade', note: 'Enemy Cryo RES −10% after his skill field ends.', fx: () => ({ shred: { Cryo: 10 } }) },
+    { id: 'lisa', who: '10000006', name: 'Lisa: Static Electricity Field', note: 'Enemy DEF −15% from Lightning Rose.', fx: () => ({ defr: 15 }) },
+    { id: 'razor4', who: '10000020', name: 'Razor: Bite', note: 'At C4, enemy DEF −15% after his skill.', fx: (q, x) => x.m.con >= 4 ? { defr: 15 } : {} },
+    { id: 'aino', who: '10000121', name: 'Aino: Theory of Ash-Field Equilibrium', note: 'At C1, the character on the field gets Elemental Mastery +80. At C6, Lunar, Bloom and Electro-Charged DMG +15%, or +35% with two Nod-Krai characters.', party: true,
+      fx: (q, x) => { const v = x.m.con >= 6 ? (teamX().moon > 1 ? 0.35 : 0.15) : 0; return { em: x.m.con >= 1 ? 80 : 0, lun: v, rxBloom: v, 'rxElectro-Charged': v }; }, per: (r, m) => { const { em, ...o } = r; return em && fieldOf() === m ? r : o; } },
+    { id: 'baizhu', who: '10000082', name: 'Baizhu: All Things Are of the Earth', note: "Bloom, Hyperbloom, Burgeon and Burning DMG +2% per 1,000 of Baizhu's Max HP, up to 100%. Aggravate and Spread +0.8% per 1,000, up to 40%.", party: true,
+      fx: (q, x) => { const k = Math.min(50, x.ms.st.hp / 1000); return { rxBloom: 0.02 * k, rxHyperbloom: 0.02 * k, rxBurgeon: 0.02 * k, rxBurning: 0.02 * k, rxaggravate: 0.008 * k, rxspread: 0.008 * k, lb: 0.007 * k }; } },
+    { id: 'ganyu', who: '10000037', name: 'Ganyu: Harmony between Heaven and Earth', note: "The character on the field gets Cryo DMG +20% in Ganyu's burst.", party: true, notSelf: true, fx: () => ({ Cryo: 0.2 }), per: ONFIELD },
+    { id: 'ayato', who: '10000066', name: 'Ayato: Kamisato Art: Suiyuu', note: "The character on the field gets Normal Attack DMG from Ayato's burst.", party: true, notSelf: true, fx: (q, x) => ({ na: tn(x, 'bu', /Normal Attack DMG Bonus/i) }), per: ONFIELD },
+    { id: 'mavuika', who: '10000106', name: 'Mavuika: Kiongozi', note: 'The character on the field gets up to 40% more DMG after her burst, fading over 20 seconds. Counted at 20%.', party: true, notSelf: true, fx: () => ({ all: 0.2 }), per: ONFIELD },
+    { id: 'venti', who: '10000022', name: 'Venti: Hexerei Rite', note: 'With two Hexerei characters, the character on the field deals 50% more DMG after a Swirl during his burst. Counted at 20%.', party: true, notSelf: true, fx: () => ({ all: teamX().hex ? 0.2 : 0 }), per: ONFIELD },
+    { id: 'xianyun', who: '10000093', name: 'Xianyun: Galefeather Pursuit', note: "Flat DMG from 200% of Xianyun's ATK, up to 9,000, on eight Plunging Attacks of the character on the field.", party: true, notSelf: true, fx: (q, x) => ({ quota: { cat: ['plunge'], not: /^Plunge DMG/, n: 8, v: Math.min(9000, 2 * x.ms.st.atk), what: 'eight Plunging Attacks' } }) },
+    { id: 'sigew', who: '10000095', name: 'Sigewinne: Requires Appropriate Rest', note: "Flat DMG from Sigewinne's Max HP above 30,000, up to 2,800, on ten Elemental Skill hits of teammates off the field.", party: true, notSelf: true, fx: (q, x) => ({ quota: { cat: ['skill'], n: 5, v: clamp((x.ms.st.hp - 30000) * 0.08, 0, 2800), what: 'Elemental Skill hits' } }) },
+    { id: 'layla4', who: '10000074', name: 'Layla: Starry Illumination', note: "At C4, flat DMG from 5% of Layla's Max HP on a few Normal and Charged Attacks.", party: true, fx: (q, x) => x.m.con >= 4 ? { quota: { cat: ['na', 'ca'], n: 5, v: 0.05 * x.ms.st.hp, what: 'five attacks each' } } : {} },
+    { id: 'lynette', who: '10000083', name: 'Lynette: Sophisticated Synergy', note: "Party ATK +8% to +20% by the number of elements in the team, for 10 seconds after Lynette's burst. Counted at 70%.", party: true, fx: () => ({ atkP: 0.7 * [0, 0.08, 0.12, 0.16, 0.2][Math.min(4, teamX().els)] }) },
+    { id: 'yoimiya', who: '10000049', name: 'Yoimiya: Summer Night’s Dawn', note: "Teammates' ATK +10% to +20% for 15 seconds after her burst. Counted at 12%.", party: true, notSelf: true, fx: () => ({ atkP: 0.12 }) },
+    { id: 'heizou', who: '10000059', name: 'Heizou: Penetrative Reasoning', note: "Teammates' Elemental Mastery +80 for 10 seconds after his skill.", party: true, notSelf: true, fx: () => ({ em: 60 }) },
+    { id: 'collei4', who: '10000067', name: 'Collei: Gift of the Woods', note: "At C4, teammates' Elemental Mastery +60 during her burst.", party: true, notSelf: true, fx: (q, x) => x.m.con >= 4 ? { em: 60 } : {} },
+    { id: 'lanyan4', who: '10000108', name: 'Lan Yan: With Drakefalcon’s Blood-Pearls Adorned', note: 'At C4, party Elemental Mastery +60 after her burst.', party: true, fx: (q, x) => x.m.con >= 4 ? { em: 60 } : {} },
+    { id: 'kirara6', who: '10000061', name: 'Kirara: Countless Sights to See', note: 'At C6, party Elemental DMG +12%.', party: true, fx: (q, x) => x.m.con >= 6 ? { allEle: 0.12 } : {} },
+    { id: 'thoma6', who: '10000050', name: 'Thoma: Burning Heart', note: 'At C6, party Normal, Charged and Plunging Attack DMG +15%.', party: true, fx: (q, x) => x.m.con >= 6 ? { na: 0.15, ca: 0.15, plunge: 0.15 } : {} },
+    { id: 'candace2', who: '10000072', name: 'Candace: Celestial Dome of Sand', note: "Party Normal Attack Elemental DMG +0.5% per 1,000 of Candace's Max HP.", party: true, fx: (q, x) => ({ na: 0.000005 * x.ms.st.hp }) },
+    { id: 'barbara2', who: '10000014', name: 'Barbara: Vitality Burst', note: 'At C2, the character on the field gets Hydro DMG +15%.', one: true, fx: (q, x) => x.m.con >= 2 ? { Hydro: 0.15 } : {} },
+    { id: 'yaoyao1', who: '10000077', name: 'Yaoyao: Adeptus’ Tutelage', note: 'At C1, the character on the field gets Dendro DMG +15%.', one: true, fx: (q, x) => x.m.con >= 1 ? { Dendro: 0.15 } : {} },
+    { id: 'diona6', who: '10000039', name: 'Diona: Cat’s Tail Closing Time', note: 'At C6, the character on the field gets Elemental Mastery +200 above half HP.', one: true, fx: (q, x) => x.m.con >= 6 ? { em: 200 } : {} },
+    { id: 'ororon6', who: '10000105', name: 'Ororon: Ode to Deep Springs', note: 'At C6, the character on the field gets ATK +10% per Hypersense, up to 30%. Counted at 20%.', one: true, fx: (q, x) => x.m.con >= 6 ? { atkP: 0.2 } : {} },
+    { id: 'mika', who: '10000080', name: 'Mika: Suppressive Barrage', note: 'The character on the field gets Physical DMG +30%, and at C6 another 10% and Physical CRIT DMG +60%.', one: true, fx: (q, x) => ({ Physical: x.m.con >= 6 ? 0.4 : 0.3, cdPhysical: x.m.con >= 6 ? 0.6 : 0 }) },
+    { id: 'jahoda6', who: '10000124', name: 'Jahoda: C6', note: 'At C6 with two Nod-Krai characters, those characters get CRIT Rate +5% and CRIT DMG +40%.', party: true, fx: (q, x) => x.m.con >= 6 && teamX().moon > 1 ? { cr: 0.05, cd: 0.4 } : {}, per: (r, m) => MOON.includes(charOf(m).name) ? r : {} },
+    { id: 'kachina4', who: '10000100', name: 'Kachina: More Foes, More Caution', note: 'At C4, the character on the field gets DEF +8% against one enemy.', one: true, fx: (q, x) => x.m.con >= 4 ? { defP: 0.08 } : {} },
+    { id: 'valeriy2', who: '10000137', name: 'Valeriy: C2', note: 'At C2, party Elemental Mastery +100 after his skill.', party: true, fx: (q, x) => x.m.con >= 2 ? { em: 100 } : {} },
+    { id: 'tdendro', find: ms => ms.find(m => /-grass$|-dendro$/.test(m.aid)) || null, stat: true, name: 'Dendro Traveler: Verdant Overgrowth', note: 'The character on the field gets Elemental Mastery +60 near the lamp, and Dendro DMG +12% at C6.', one: true, fx: (q, x) => ({ em: 60, Dendro: x.m.con >= 6 ? 0.12 : 0 }) },
+    { id: 'tpyro', find: ms => ms.find(m => /-fire$|-pyro$/.test(m.aid)) || null, stat: true, name: 'Pyro Traveler: C1', note: 'At C1, the character on the field deals 6% more DMG, or 15% in Nightsoul.', one: true, fx: (q, x) => x.m.con >= 1 ? { all: NATLAN.includes(charOf(fieldOf()).name) || fieldOf() === x.m ? 0.15 : 0.06 } : {} },
+    { id: 'tgeo', find: ms => ms.find(m => /-rock$|-geo$/.test(m.aid)) || null, stat: true, name: 'Geo Traveler: Invincible Stonewall', note: 'At C1, the character on the field gets CRIT Rate +10% inside his burst.', one: true, fx: (q, x) => x.m.con >= 1 ? { cr: 0.1 } : {} },
+    { id: 'nilouem', who: '10000070', name: 'Nilou: Court of Dancing Petals', note: 'In a team of only Dendro and Hydro characters, party Elemental Mastery +100.', party: true, fx: (q, x) => x.n.Dendro && x.n.Hydro && teamX().els === 2 ? { em: 100 } : {} },
     { id: 'prune', who: '10000132', name: 'Prune: Tolling Synchronicity', note: "Teammates' DMG goes up with Prune's ATK above 2,000, up to 50%.", party: true, notSelf: true, fx: (q, x) => ({ all: Math.min(0.5, Math.max(0, x.ms.st.atk - 2000) * 0.00025) }) },
     { id: 'qiqi', who: '10000035', name: 'Qiqi: Seven Sacred Treasures', note: 'Party Stellar reaction DMG +50%.', party: true, fx: () => ({ stel: teamX().st ? 0.5 : 0 }) },
     { id: 'mizuki', who: '10000109', name: 'Mizuki: Vast Be the Dream', note: "Teammates get Elemental Mastery equal to 10% of Mizuki's while she is on the field.", party: true, notSelf: true, fx: (q, x) => ({ em: fieldOf() === x.m ? 0.1 * x.ms.st.em : 0 }) },
@@ -112,7 +162,7 @@
   // A value from the talent table of the character giving the buff.
   const tn = (x, slot, re) => D.talentNum(x.c.talents.find(t => t.slot === slot), re, effLv(x.m, x.c, slot));
   const ENEMY = () => ({ lvl: 100, dr: 0, di: 0, red: 0, res: Object.fromEntries(ELS.map(e => [e, 10])), shred: Object.fromEntries(ELS.map(e => [e, 0])) });
-  const RESO = () => ({ Pyro: true, Hydro: true, Cryo: false, Geo: false, Dendro: 50 });
+  const RESO = () => ({ Pyro: true, Hydro: true, Cryo: true, Geo: true, Dendro: 50 });
   const HIT = (kind, c) => ({
     id: uid(), kind, c: c || '', n: 1, name: '', src: '', el: 'Pyro', cat: 'na', atk: kind === 'talent' || kind === 'lsd' ? 100 : 0, hp: 0, def: 0, em: 0,
     bonus: 0, cr: 0, cd: 0, flat: 0, bm: 100, elev: 0, ign: 0, rx: 'none', rxb: 0, type: '', sel: 'Hydro', chain: 'none', cb: 0, tcr: 0, tcd: 0, bb: 0, rf: 0, rec: 0,
@@ -242,14 +292,14 @@
   const subsOf = (m, c) => m.a.q === 'custom' || !c ? m.a.sub : presetSubs(m.a.q, scaleOf(c));
   // Bonuses read from the unlocked constellations and the weapon passive at its refinement (see GD.readEffects).
   // Each is on unless the user turned it off; ones with a rare trigger (near death, on a kill) start off.
+  const RXT = ['Swirl', 'Electro-Charged', 'Bloom', 'Hyperbloom', 'Burgeon', 'Burning', 'Overloaded', 'Superconduct', 'vaporize', 'melt', 'aggravate', 'spread'];
   const RXB = { 'Stellar-Conduct': ['sc', 'stel'], 'Stellar Swirl': ['ss', 'stel'], 'Lunar-Charged': ['lc', 'lun'], 'Lunar-Bloom': ['lb', 'lun'], 'Lunar-Crystallize': ['lz', 'lun'] };
   const MOON = ['Ineffa', 'Flins', 'Lauma', 'Aino', 'Nefer', 'Columbina', 'Zibai', 'Illuga', 'Linnea', 'Jahoda'];
   const HEX = ['Lohen', 'Nicole', 'Prune', 'Varka', 'Durin', 'Albedo', 'Fischl', 'Klee', 'Mona', 'Razor', 'Sucrose', 'Venti'];
   // Who stays on the field: the user's choice, or the first character who is built for it.
-  const FIELD_LATE = ['Raiden Shogun', 'Xilonen', 'Sangonomiya Kokomi', 'Yumemizuki Mizuki', 'Dehya', 'Amber'];
   function fieldOf() {
-    const ms = filled(), on = m => { const r = GR.get(charOf(m).name); return !!(r && r.on); };
-    return ms.find(m => m.id === S.field) || ms.find(m => on(m) && !FIELD_LATE.includes(charOf(m).name)) || ms.find(on) || ms[0] || null;
+    const ms = filled(), odds = m => GR.field(charOf(m).name);
+    return ms.find(m => m.id === S.field) || ms.slice().sort((a, b) => odds(b) - odds(a))[0] || null; // sort keeps the team's order for ties
   }
   // What the team's elements and characters make possible. Used by the rotation table.
   // Whose attacks set off Ororon's extra hits.
@@ -259,14 +309,15 @@
     const sc = e('Cryo', 'Electro') && has(GR.STELLAR.sc), ss = !sc && e('Cryo', 'Anemo') && has(GR.STELLAR.ss);
     const lc = e('Hydro', 'Electro') && has(GR.LUNAR.lc), lb = e('Hydro', 'Dendro') && has(GR.LUNAR.lb), lz = e('Hydro', 'Geo') && has(GR.LUNAR.lz);
     return { n, els: Object.keys(n).length, size: names.length, sc, ss, lc, lb, lz, st: sc || ss, no: !(sc || ss), nosc: !sc, noss: !ss, nolz: !lz, lunar: lc || lb || lz, nolunar: !(lc || lb || lz), moon: names.filter(y => MOON.includes(y)).length, names, hex: names.filter(y => HEX.includes(y)).length > 1,
-      elec: names.length > 1 && ['Pyro', 'Hydro', 'Cryo', 'Dendro', 'Anemo'].some(e => n[e]), hsense: !!n.Hydro || has(NATLAN), sup: e('Cryo', 'Electro'), dark: !!(n.Hydro || n.Cryo), light: !(n.Hydro || n.Cryo) };
+      phec: ['Pyro', 'Hydro', 'Cryo', 'Electro'].some(e => n[e]), xy: names.includes('Xianyun'), noxy: !names.includes('Xianyun'), geo2: n.Geo > 1, elec: names.length > 1 && ['Pyro', 'Hydro', 'Cryo', 'Dendro', 'Anemo'].some(e => n[e]), hsense: !!n.Hydro || has(NATLAN), sup: e('Cryo', 'Electro'), dark: !!(n.Hydro || n.Cryo), light: !(n.Hydro || n.Cryo) };
   }
   // A number, or a value read from a talent's table: [slot, text in the line, multiplier].
   const talV = (m, c, v) => Array.isArray(v) ? num(v[2], 1) * D.talentNum(c.talents.find(t => t.slot === v[0]), new RegExp(v[1], 'i'), effLv(m, c, v[0])) : num(v);
   // Bonuses from a character's own talents and passives.
   function talFx(m, c) {
     const r = GR.get(c.name); if (!r || !r.fx) return [];
-    return (typeof r.fx === 'function' ? r.fx(teamX()) : r.fx).map(([k, v, when], j) => {
+    return (typeof r.fx === 'function' ? r.fx(teamX()) : r.fx).filter(f => !(f[3] > m.con)).map(([k, v, when], j) => {
+      if (k.startsWith('to:')) return { k: 'conv', to: k.slice(3), from: v[0], v: v[1], cap: v[2], over: v[3] || 0, when: when || '', id: `t-${j}`, tag: 'T' };
       const e = { k, v: talV(m, c, v), when: when || '', id: `t-${j}`, tag: 'T' };
       if (k.startsWith('conv:')) Object.assign(e, { k: 'conv', from: k.slice(5), own: true });
       if (k.startsWith('shred:')) Object.assign(e, { k: 'shred', el: k.slice(6) });
@@ -292,9 +343,11 @@
     if (has4(m, 'Flower of Paradise Lost')) return /bloom|burgeon/.test(tr) ? 80 : 0;
     return 0;
   }
+  // Constellations whose text can't be read as a bonus for their owner: they buff the team (see QB), one hit only (see rotations.js) or flat DEF.
+  const NOTOWN = { Illuga: [4, 6], Kachina: [4], 'Traveler (Dendro)': [6], 'Traveler (Pyro)': [1], 'Traveler (Geo)': [1], Jahoda: [6], Valeriy: [2, 6], Ororon: [6], Alyosha: [6], Sethos: [1, 4], Kirara: [6], Barbara: [2], Yaoyao: [1], Xinyan: [2], Gaming: [6], 'Shikanoin Heizou': [6], 'Yun Jin': [2], Sucrose: [6], Faruzan: [6], Xiangling: [6], Bennett: [6], Chevreuse: [6], Thoma: [6], Lisa: [2], Diona: [6] };
   function autoFx(m, c) {
     const list = []; if (!c) return list;
-    (c.cons || []).slice(0, clamp(Math.round(num(m.con)), 0, 6)).forEach((k, i) => D.readEffects(k.desc).forEach((e, j) => list.push({ ...e, id: `c${i + 1}-${j}`, tag: `C${i + 1}` })));
+    (c.cons || []).slice(0, clamp(Math.round(num(m.con)), 0, 6)).forEach((k, i) => (NOTOWN[GR.key(c.name)] || []).includes(i + 1) ? null : D.readEffects(k.desc).forEach((e, j) => list.push({ ...e, id: `c${i + 1}-${j}`, tag: `C${i + 1}` })));
     const w = WP[m.w.id];
     if (w && w.type === c.weapon && w.passive) weaponFx(m, w, c).forEach((e, j) => list.push({ ...e, id: `w-${j}`, tag: `R${refine(m)}` }));
     list.push(...set4Fx(m, c), ...talFx(m, c));
@@ -303,7 +356,9 @@
   }
   const FXN = { atkP: 'ATK', hpP: 'Max HP', defP: 'DEF', cr: 'CRIT Rate', cd: 'CRIT DMG', er: 'Energy Recharge', all: 'DMG', allEle: 'Elemental DMG', na: 'Normal Attack DMG', ca: 'Charged Attack DMG', plunge: 'Plunging Attack DMG', skill: 'Elemental Skill DMG', burst: 'Elemental Burst DMG', cca: 'Charged Attack CRIT Rate',
     stel: 'Stellar reaction DMG', sc: 'Stellar-Conduct DMG', ss: 'Stellar Swirl DMG', lun: 'Lunar reaction DMG', lc: 'Lunar-Charged DMG', lb: 'Lunar-Bloom DMG', lz: 'Lunar-Crystallize DMG', stcr: 'Stellar reaction CRIT Rate' };
+  RXT.forEach(t => { FXN['rx' + t] = `${t[0].toUpperCase()}${t.slice(1)} DMG`; }); ELS.forEach(e => { FXN['cd' + e] = `${e} CRIT DMG`; });
   const fxLabel = (e, c) => e.k === 'shred' ? `Enemy ${/Elemental/.test(e.el) ? 'Elemental' : e.el} RES −${fmt1(e.v)}%`
+    : e.k === 'conv' && e.to ? `${e.to === 'ele' ? c.el + ' DMG' : FXN[e.to] || e.to} from ${e.from === 'er' ? 'Energy Recharge' : STATN[e.from]}${e.cap < 9 ? `, up to ${fmt1(e.cap * 100)}%` : ''}`
     : e.k === 'conv' ? (e.from === 'erb' ? `Elemental Burst DMG + ${fmt1(e.v * 100)}% of Energy Recharge (up to ${fmt1(e.cap * 100)}%)` : e.from === 'em' ? `ATK + ${fmt1(e.v * 100)}% of Elemental Mastery` : e.from === 'def' ? `ATK + ${fmt1(e.v * 100)}% of DEF` : e.from === 'hp' ? `ATK + ${fmt1(e.v * 100)}% of Max HP` : `ATK + ${fmt1(e.v * 100)}% of Energy Recharge above 100% (up to ${fmt1(e.cap * 100)}%)`)
     : e.k === 'em' ? `Elemental Mastery +${fmt(e.v)}` : e.k === 'atk' ? `ATK +${fmt(e.v)}` : `${FXN[e.k] || `${e.k === 'ele' ? c.el : e.k} DMG`} +${fmt1(e.v * 100)}%`;
   // 4-piece set effects, written out by hand from the game's text: set wording is too varied to read automatically.
@@ -312,7 +367,7 @@
   const P4 = (k, v, when = '', rare = false) => ({ k, v, when, rare });
   const melee = c => ['WEAPON_SWORD_ONE_HAND', 'WEAPON_CLAYMORE', 'WEAPON_POLE'].includes(c.weapon);
   const SET4 = {
-    'A Day Carved From Rising Winds': () => [P4('atkP', 0.25, 'after hitting an enemy')],
+    'A Day Carved From Rising Winds': c => [P4('atkP', 0.25, 'after hitting an enemy'), ...(HEX.includes(c.name) ? [P4('cr', 0.2, 'as a Hexerei character')] : [])],
     'Blizzard Strayer': (c, x) => [P4('cr', x.n.Cryo && x.n.Hydro ? 0.4 : 0.2, x.n.Cryo && x.n.Hydro ? 'against frozen enemies' : 'against enemies affected by Cryo')],
     'Bloodstained Chivalry': () => [P4('ca', 0.5, 'after defeating an enemy', true)],
     'Crimson Witch of Flames': () => [P4('Pyro', 0.075, 'one stack, after a skill')],
@@ -346,15 +401,36 @@
     "Vourukasha's Glow": () => [P4('skill', 0.1), P4('burst', 0.1)],
     "Wanderer's Troupe": c => melee(c) ? [] : [P4('ca', 0.35)],
     Berserker: () => [P4('cr', 0.24, 'below 70% HP', true)],
-    'Brave Heart': () => [P4('all', 0.3, 'against enemies above 50% HP')],
+    'Brave Heart': () => [P4('all', 0.15, 'half of its 30%, as it only works while the enemy is above 50% HP')],
     'Martial Artist': () => [P4('na', 0.25, 'after a skill'), P4('ca', 0.25, 'after a skill')],
     'Resolution of Sojourner': () => [P4('cca', 0.3)]
   };
+  // Some 4-piece effects only work for certain characters or teams. Returns what's missing, or '' if the set works here.
+  // A character's own usual set always counts.
+  const ownText = c => c._txt || (c._txt = [...c.talents, ...(c.passives || [])].map(t => String(t.desc || '')).join(' '));
+  const hpMoves = c => /(?:consum|los[et]|drain|decreas|reduc)[^.]{0,45}\bHP\b|\bHP\b[^.]{0,35}(?:consum|decreas|lost|drain)/i.test(ownText(c));
+  function setNeeds(name, m, c) {
+    if ((GR.get(c.name) || {}).set === name) return '';
+    const n = teamEls(), team = filled().map(charOf), w = WP[m.w.id], furina = team.some(x => x.name === 'Furina');
+    switch (name) {
+      case 'Obsidian Codex': return /Nightsoul/i.test(ownText(c)) ? '' : 'needs Nightsoul, which only Natlan characters have';
+      case 'Fragment of Harmonic Whimsy': return /Bond of Life/i.test(ownText(c) + (w && w.passive ? w.passive.text(1) : '')) ? '' : 'needs a Bond of Life';
+      case 'Marechaussee Hunter': case 'Vermillion Hereafter': return furina || hpMoves(c) ? '' : 'needs their HP to go up or down often, for example with Furina';
+      case 'Finale of the Deep Galleries': return 'needs them to stay at 0 Energy, as Skirk does';
+      case 'Blizzard Strayer': return n.Cryo ? '' : 'needs Cryo in the team';
+      case 'Retracing Bolide': return team.some(x => /shield/i.test(ownText(x))) ? '' : 'needs a shield';
+      case 'Archaic Petra': return n.Geo && Object.keys(n).length > 1 ? '' : 'needs Geo and another element in the team';
+      case 'Deepwood Memories': return c.el === 'Dendro' ? '' : 'needs a Dendro character to wear it';
+      case 'Viridescent Venerer': return c.el === 'Anemo' ? '' : 'needs an Anemo character to wear it';
+      default: return '';
+    }
+  }
   const has4 = (m, name) => { const a = setById(m.a.s1); return !!a && a.name === name && (m.a.mode === '4' || m.a.s1 === m.a.s2); };
   function set4Fx(m, c) {
     const a = setById(m.a.s1); if (!a || !SET4[a.name] || !has4(m, a.name)) return [];
     const n = teamEls(), ms = filled(), f = fieldOf();
-    return SET4[a.name](c, { n, size: ms.length, off: !!f && f.id !== m.id }).map((e, j) => ({ ...e, id: `s-${j}`, tag: 'S', src: a.four }));
+    const miss = setNeeds(a.name, m, c);
+    return SET4[a.name](c, { n, size: ms.length, off: !!f && f.id !== m.id }).map((e, j) => ({ ...e, rare: e.rare || !!miss, id: `s-${j}`, tag: 'S', src: a.four }));
   }
   // Characters whose skill or burst turns their own normal attacks elemental ("... that cannot be overridden").
   // INF_YES covers those whose conversion is written in a passive or a normal-attack description; Xinyan's text only applies Pyro to themself.
@@ -367,7 +443,7 @@
     const cs = D.charLevelStats(c, L.curves.av, l, p);
     const acc = { atkP: 0, hpP: 0, defP: 0, atk: 0, hp: 0, def: 0, em: 0, er: 1, cr: 0.05, cd: 0.5, heal: 0, all: 0, na: 0, ca: 0, plunge: 0, skill: 0, burst: 0, cca: 0 };
     ELS.forEach(e => { acc[e] = 0; });
-    const add = (k, v) => { if (!k || !v) return; if (k === 'ele') k = c.el; acc[k] = (acc[k] || 0) + v; };
+    const add = (k, v) => { if (!k || !v) return; if (k === 'allEle') { ELS.forEach(e => { if (e !== 'Physical') acc[e] += v; }); return; } if (k === 'ele') k = c.el; acc[k] = (acc[k] || 0) + v; };
     add(cs.sp, cs.spv);
     const w = WP[m.w.id]; let ws = null;
     if (w && w.type === c.weapon) { const [wl, wp] = D.lvParse(m.w.lv, w.maxCap); ws = D.weaponLevelStats(w, L.curves.w, wl, wp); add(ws.sp, ws.spv); }
@@ -381,7 +457,7 @@
     if (R.Pyro) add('atkP', 0.25);
     if (R.Hydro) add('hpP', 0.25);
     if (R.Cryo) add('cr', 0.15);
-    if (R.Geo) add('all', 0.15);
+    if (R.Geo) add('all', 0.08); // half of its 15%, as it only works while shielded
     if (R.Dendro) add('em', R.Dendro);
     BUFF_KEYS.forEach(([k]) => { const v = num(m.b[k]); if (v) add(k, D.FLAT.has(k) ? v : v / 100); });
     if (extra) for (const k in extra) add(k, extra[k]);
@@ -400,10 +476,13 @@
       // Lunar, Stellar and bloom reactions: DMG bonus, extra CRIT and flat DMG by reaction. geoF is flat DMG on Geo hits.
       rxd: Object.fromEntries(Object.entries(RXB).map(([t, [k, all]]) => [t, (acc[k] || 0) + (acc[all] || 0)])),
       rcr: { 'Stellar-Conduct': acc.stcr || 0, 'Stellar Swirl': acc.stcr || 0, 'Lunar-Bloom': acc.lbcr || 0 }, rcd: { 'Lunar-Bloom': acc.lbcd || 0 },
-      rfl: { 'Lunar-Bloom': acc.lbF || 0, 'Lunar-Crystallize': acc.lzF || 0, Bloom: acc.blF || 0, Hyperbloom: acc.blF || 0, Burgeon: acc.blF || 0 }, geoF: acc.geoF || 0
+      rfl: { 'Lunar-Bloom': acc.lbF || 0, 'Lunar-Crystallize': acc.lzF || 0, Bloom: acc.blF || 0, Hyperbloom: acc.blF || 0, Burgeon: acc.blF || 0 }, geoF: acc.geoF || 0,
+      ecd: Object.fromEntries(ELS.map(e => [e, acc['cd' + e] || 0])), rxt: Object.fromEntries(RXT.map(t => [t, acc['rx' + t] || 0]))
     };
     // conversions use the finished stats: ATK from Max HP (Staff of Homa), ATK from Energy Recharge (Engulfing Lightning)
-    convs.forEach(e => { if (e.from === 'hp') st.atk += e.own ? Math.min(e.v * st.hp, 4 * baseAtk) : e.v * st.hp; else if (e.from === 'em') st.atk += e.v * st.em; else if (e.from === 'def') st.atk += e.v * st.def; else if (e.from === 'erb') st.cat.burst += Math.min(e.cap, e.v * st.er); else if (e.from === 'er') st.atk += baseAtk * Math.min(e.cap, e.v * Math.max(0, st.er - 1)); });
+    convs.forEach(e => { if (e.to) return; if (e.from === 'hp') st.atk += e.own ? Math.min(e.v * st.hp, 4 * baseAtk) : e.v * st.hp; else if (e.from === 'em') st.atk += e.v * st.em; else if (e.from === 'def') st.atk += e.v * st.def; else if (e.from === 'erb') st.cat.burst += Math.min(e.cap, e.v * st.er); else if (e.from === 'er') st.atk += baseAtk * Math.min(e.cap, e.v * Math.max(0, st.er - 1)); });
+    // bonuses that grow with one of their own stats, such as Nahida's from Elemental Mastery: ['to:skill', [stat, per point, at most, from this much]]
+    convs.filter(e => e.to).forEach(e => { const x = clamp((st[e.from] - e.over) * e.v, 0, e.cap); if (e.to in st.cat) st.cat[e.to] += x; else if (e.to === 'ele') st.dmg[c.el] += x; else st[e.to] += x; });
     return { st, base: { hp: cs.hp, atk: baseAtk, def: cs.def, catk: cs.atk }, ws, cs, w };
   }
   function hitScale(h) {
@@ -430,7 +509,7 @@
     const ms = filled();
     if (d.who) return ms.find(m => m.aid === d.who) || null;
     if (d.find) return d.find(ms) || null;
-    if (d.set) return ms.find(m => has4(m, d.set) && (d.id !== 'vv' || charOf(m).el === 'Anemo')) || null;
+    if (d.set) return ms.find(m => has4(m, d.set) && !setNeeds(d.set, m, charOf(m))) || null;
     if (d.wep) return ms.find(m => WP[m.w.id] && WP[m.w.id].name.replace(/["“”]/g, '') === d.wep) || null;
     return null;
   }
@@ -448,24 +527,28 @@
     const R = reso();
     const present = {}; filled().forEach(m => { present[m.aid] = m; });
     const active = QB.filter(d => (!d.who || present[d.who]) && qbState(d).on);
-    const extra = {}, shred = {}, info = {};
+    const extra = {}, shred = {}, info = {}, quotas = []; let defr = 0;
     const addX = (mid, obj) => { const x = extra[mid] || (extra[mid] = {}); for (const k in obj) x[k] = (x[k] || 0) + obj[k]; };
     const pass = () => { const st = {}; S.team.forEach(m => { st[m.id] = memberStats(m, R, extra[m.id]); }); return st; };
     const applyQB = (d, ctx) => {
       const q = qbState(d), r = d.fx(q, ctx) || {};
       let res = '';
+      const quota = r.quota; delete r.quota; if (quota && ctx) quota.by = ctx.m.id;
+      if (r.defr) { defr += r.defr; res = `−${fmt1(r.defr)}% enemy DEF`; delete r.defr; }
       if (r.shred) {
         const l = Object.entries(r.shred).filter(([, v]) => v), by = {}; delete r.shred;
         l.forEach(([e, v]) => { shred[e] = (shred[e] || 0) + v; (by[v] || (by[v] = [])).push(e); });
         res = l.length === ELS.length ? `−${l[0][1]}% RES to all` : Object.entries(by).map(([v, es]) => `−${fmt1(+v)}% ${es.join(' and ')} RES`).join(', ');
       }
       for (const k in r) if (!r[k]) delete r[k];
-      if (!Object.keys(r).length) { if (res) info[d.id] = res; return; }
+      if (quota) { res = `${res ? res + ', ' : ''}+${fmt(quota.v)} flat DMG on ${quota.what}`; }
+      if (!Object.keys(r).length) { if (quota) quotas.push({ ...quota, to: d.party ? filled().filter(m => !(d.notSelf && ctx && ctx.m.id === m.id)).map(m => m.id) : [q.to] }); if (res) info[d.id] = res; return; }
+      if (quota) quotas.push({ ...quota, to: d.party ? filled().filter(m => !(d.notSelf && ctx && ctx.m.id === m.id)).map(m => m.id) : [q.to], });
       const targets = d.party ? filled().filter(m => !(d.notSelf && ctx && ctx.m.id === m.id)).map(m => m.id) : (q.to ? [q.to] : []);
       targets.forEach(t => addX(t, d.per ? d.per(r, S.team.find(m => m.id === t)) : r));
       const [k, v] = Object.entries(r)[0] || [];
       const val = k ? (D.FLAT.has(k) ? `+${fmt(v)} ${k === 'em' ? 'EM' : k.toUpperCase()}` : /F$/.test(k) ? `+${fmt(v)} flat DMG` : `+${fmt1(v * 100)}% ${FXN[k] || (ELS.includes(k) ? Object.keys(r).filter(e => ELS.includes(e) && r[e] === v).join(' and ') : k) + ' DMG'}`) : '';
-      info[d.id] = val + (d.party ? (d.notSelf ? ' to the others' : ' to the team') : targets[0] ? ` to ${memberName(targets[0])}` : '') + (res ? `, ${res}` : '');
+      info[d.id] = val + (d.per === ONFIELD ? ' to the character on the field' : d.party ? (d.notSelf ? ' to the others' : ' to the team') : targets[0] ? ` to ${memberName(targets[0])}` : '') + (res ? `, ${res}` : '');
     };
     const late = d => (d.who || d.stat) && d.id !== 'zl'; // needs the giver's finished stats
     active.filter(d => !late(d)).forEach(d => applyQB(d, null));
@@ -479,9 +562,16 @@
       (/Elemental/.test(e.el) ? ELS.filter(x => x !== 'Physical') : [e.el]).forEach(x => { shred[x] = (shred[x] || 0) + e.v; });
     }));
     const E = JSON.parse(JSON.stringify(S.enemy));
-    if (R.Geo) E.shred.Geo = num(E.shred.Geo) + 20;
+    if (R.Geo) E.shred.Geo = num(E.shred.Geo) + 10; // likewise half
     for (const e in shred) E.shred[e] = num(E.shred[e]) + shred[e];
-    const rows = S.hits.map(h => { const s = hitScale(h); return { h, s, r: C.hit(h, s.sc, team, E) }; });
+    E.dr = num(E.dr) + defr;
+    // Flat damage that only so many hits can use (n per 20 seconds) is spread evenly over the hits that qualify.
+    const flat = {};
+    quotas.forEach(u => u.to.forEach(id => {
+      const l = S.hits.filter(h => h.c === id && !(u.notBy && u.by === id) && h.kind === 'talent' && cnt(h) > 0 && (!u.cat || u.cat.includes(h.cat)) && (!u.el || h.el === u.el) && (!u.name || (h.name || '').includes(u.name)) && !(u.not && h.src && u.not.test((findEntry(charOf(S.team.find(m => m.id === id)), h.src) || { e: { label: '' } }).e.label))), N = l.reduce((a, h) => a + cnt(h), 0);
+      l.forEach(h => { flat[h.id] = (flat[h.id] || 0) + u.v * Math.min(1, u.n * num(S.time, 20) / 20 / N); });
+    }));
+    const rows = S.hits.map(h => { const s = hitScale(h); return { h, s, r: C.hit(flat[h.id] ? { ...h, xf: flat[h.id] } : h, s.sc, team, E) }; });
     const tot = rows.reduce((a, x) => a + x.r.avg * cnt(x.h), 0);
     return { R, stats, team, rows, tot, E, info, shred };
   }
@@ -643,7 +733,7 @@
     if (A.R.Pyro) it.push(['Two Pyro characters', '+25% ATK to the team']);
     if (A.R.Hydro) it.push(['Two Hydro characters', '+25% Max HP to the team']);
     if (A.R.Cryo) it.push(['Two Cryo characters', '+15% CRIT Rate to the team']);
-    if (A.R.Geo) it.push(['Two Geo characters', '+15% DMG to the team']);
+    if (A.R.Geo) it.push(['Two Geo characters', '+8% DMG to the team, half of the full bonus']);
     if (A.R.Dendro) it.push(['Two Dendro characters', `+${fmt(A.R.Dendro)} EM to the team`]);
     const els = new Set(filled().map(m => charOf(m).el)), rx = [];
     if (els.has('Pyro') && els.has('Hydro')) rx.push('Vaporize');
@@ -661,6 +751,8 @@
 
   // Party lineup: tall portraits with a light pillar sized to each character's share of team damage.
   const metaHTML = m => `<span>Lv. ${esc(String(m.lv).split('/')[0])}</span><span>C${m.con}</span>`;
+  // The weapon and artifact sets someone has on, as small photos.
+  const gearHTML = m => { const w = WP[m.w.id], g = w ? [[w.icon, w.name, w.rank]] : []; activeSets(m).forEach(s => g.push([s.icon, s.name, s.rarity])); return g.map(([src, n, r]) => `<span class="pic xs r${r}" title="${esc(n)}">${img(src, n)}</span>`).join(''); };
   function slotsHTML() {
     return S.team.map((m, i) => {
       const c = charOf(m);
@@ -671,7 +763,7 @@
         <span class="pc-art">${img(c.splash, '')}</span>
         <span class="pc-shade" aria-hidden="true"></span>
         <span class="pc-el" title="${esc(c.el)}"></span>
-        <span class="pc-txt"><b>${esc(c.name)}</b><span class="pc-meta" id="pm-${m.id}">${metaHTML(m)}</span></span>
+        <span class="pc-txt"><b>${esc(c.name)}</b><span class="pc-meta" id="pm-${m.id}">${metaHTML(m)}</span><span class="pc-gear" id="pg-${m.id}">${gearHTML(m)}</span></span>
         <span class="pc-dps" id="pd-${m.id}"></span>
       </button>`;
     }).join('');
@@ -731,13 +823,13 @@
   </div>
   <div class="bgrid">
     <div class="card">
-      <h3>Character</h3>
+      ${cardHead('Character', 'char')}
       ${sel(o, 'lv', 'Level', m.lv, lvList(D.LVOPTS, m.lv))}
       <div class="f"><span>Talent levels</span><div class="tals">${tl}</div></div>
       ${consUI}${sel(o, 'con', 'Constellation', m.con, [0, 1, 2, 3, 4, 5, 6].map(n => [n, 'C' + n]), 'vh')}
     </div>
     <div class="card">
-      <h3>Weapon</h3>
+      ${cardHead('Weapon', 'weapon')}
       <button type="button" class="wpick" data-a="pickw">
         ${w ? `<span class="pic r${w.rank}">${img(w.icon, '')}</span><span><b>${esc(w.name)}</b><small id="wstat"></small></span><span class="wp-go">Change</span>` : `<span class="pic empty" aria-hidden="true"></span><span><b>${m.w.id ? 'Loading the weapon…' : `Choose a ${esc(c.wname.toLowerCase())}`}</b><small>${m.w.id ? '' : 'No weapon yet'}</small></span>`}
       </button>
@@ -745,19 +837,23 @@
       ${w.passive ? `<details class="inline"><summary>What this weapon does</summary><p class="ptxt">${esc(w.passive.text(clamp(m.w.r, 1, 5)))}</p></details>` : ''}` : ''}
     </div>
     <div class="card">
-      <h3>Artifacts</h3>
-      ${sel('ma_' + m.id, 's1', split ? 'First set (2 pieces)' : 'Set (4 pieces)', m.a.s1, setOpts)}
-      ${split ? sel('ma_' + m.id, 's2', 'Second set (2 pieces)', m.a.s2, setOpts) : ''}
+      ${cardHead('Artifacts', 'artifacts')}
+      ${m.a.s1 ? `<div class="seg" role="group" aria-label="How many pieces of each set">${[['4', '4 pieces of one set'], ['22', '2 + 2 pieces']].map(([v, l]) => `<button type="button" data-setsel="ma_${m.id}-mode" data-ev="input" data-v="${v}" aria-pressed="${m.a.mode === v}">${l}</button>`).join('')}</div>` : ''}
+      ${setBtn(m, 's1', split ? 'First 2 pieces' : '4 pieces')}
+      ${split ? setBtn(m, 's2', 'Second 2 pieces') : ''}
+      <div hidden>${sel('ma_' + m.id, 's1', 'Set', m.a.s1, setOpts)}${sel('ma_' + m.id, 's2', 'Second set', m.a.s2, setOpts)}${sel('ma_' + m.id, 'mode', 'Pieces', m.a.mode, [['4', '4'], ['22', '2 + 2']])}</div>
+      ${sets.length ? `<div class="setfx">${sets.map(s => `<p><b>2 pieces</b>${esc(s.two)}</p>${has4(m, s.name) ? `<p><b>4 pieces</b>${esc(s.four)}</p>${setNeeds(s.name, m, c) ? `<p class="miss"><b>Not counted</b>The 4-piece effect ${esc(setNeeds(s.name, m, c))}.</p>` : ''}` : ''}`).join('')}</div>` : ''}
       <div class="f"><span>How good are they?</span><div class="qpick" role="group" aria-label="Artifact quality">${QPICK.map(([k, l]) => `<button type="button" data-setsel="ma_${m.id}-q" data-ev="input" data-v="${k}" aria-pressed="${m.a.q === k}">${l}</button>`).join('')}</div><small>${QHINT[m.a.q] || ''}</small></div>
       ${sel('ma_' + m.id, 'q', 'Artifact quality', m.a.q, QOPTS, 'vh')}
       ${m.a.q === 'custom' ? `<div class="grid">${SUB_KEYS.map(([k, l]) => fld('ms_' + m.id, k, l, m.a.sub[k])).join('')}</div>` : ''}
-      <div class="grid mains">
-        ${sel('ma_' + m.id, 'sands', 'Sands', m.a.sands, D.MAIN.sands.map(k => [k, mainName(k)]))}
-        ${sel('ma_' + m.id, 'goblet', 'Goblet', m.a.goblet, gobOpts.map(k => [k, mainName(k)]))}
-        ${sel('ma_' + m.id, 'circlet', 'Circlet', m.a.circlet, D.MAIN.circlet.map(k => [k, mainName(k)]))}
-      </div>
+      <div class="f"><span>Main stat of each piece</span><div class="pieces">
+        ${piece(m, 'flower', '<span class="f"><span>Flower</span><b>HP</b></span>')}
+        ${piece(m, 'plume', '<span class="f"><span>Plume</span><b>ATK</b></span>')}
+        ${piece(m, 'sands', sel('ma_' + m.id, 'sands', 'Sands', m.a.sands, D.MAIN.sands.map(k => [k, mainName(k)])))}
+        ${piece(m, 'goblet', sel('ma_' + m.id, 'goblet', 'Goblet', m.a.goblet, gobOpts.map(k => [k, mainName(k)])))}
+        ${piece(m, 'circlet', sel('ma_' + m.id, 'circlet', 'Circlet', m.a.circlet, D.MAIN.circlet.map(k => [k, mainName(k)])))}
+      </div></div>
       <div class="acts"><button type="button" class="sec" id="bestmain">Pick the best main stats for me</button></div>
-      ${sets.length ? `<details class="inline"><summary>What ${sets.length > 1 ? 'these sets do' : 'this set does'}</summary>${sets.map(s => `<div class="set">${img(s.icon, '', 'si')}<p><b>${esc(s.name)}</b><span>2 pieces: ${esc(s.two)}</span>${has4(m, s.name) ? `<span>4 pieces: ${esc(s.four)}</span>` : ''}</p></div>`).join('')}</details>` : ''}
       ${hasMv ? `<p class="note">Main stat values come from your import. <button type="button" class="link" data-a="resetmv">Use fully levelled values</button></p>` : ''}
     </div>
   </div>
@@ -767,11 +863,24 @@
     <div class="f"><span>Bonuses counted</span><small>Untick any that aren't active when you play.</small></div>
     <div id="fxc">${fxAll(m, c)}</div>
     ${c.weapon !== 'WEAPON_CATALYST' ? `<label class="ck small"><input type="checkbox" id="m_${m.id}-inf" data-o="m_${m.id}" data-k="inf"${m.inf ? ' checked' : ''}>Normal attacks deal ${esc(c.el)} damage</label>` : ''}
-    ${m.a.s1 ? sel('ma_' + m.id, 'mode', 'Artifact set pieces', m.a.mode, [['4', '4 pieces of one set'], ['22', '2 pieces each of two sets']]) : ''}
     <details class="inline"><summary>Add other buffs by hand</summary><p class="note">For food, passives or anything else that's active. ${esc(c.name)}'s passives are on the <a href="#character/${esc(c.id)}">character page</a>.</p><div class="grid">${BUFF_KEYS.map(([k, l]) => fld('mb_' + m.id, k, k === 'ele' ? `${c.el} DMG Bonus %` : l, m.b[k])).join('')}</div></details>
     <details class="inline" id="sheetbox"><summary>Damage of every talent hit</summary><div class="sheet-h"><p class="note">Each hit with this build and your team's buffs.</p><label class="f"><span>Reaction</span><select id="sheetrx">${rxs.map(([v, l]) => `<option value="${v}"${(sheetRx[m.id] || 'none') === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
       <div class="scroll"><table class="num sheet"><thead><tr><th>Hit</th><th>Scaling</th><th>Non-crit</th><th>Crit</th><th>Average</th></tr></thead><tbody id="sheet"></tbody></table></div></details>`)}
 </div>`;
+  }
+
+  // A card's title with a button that explains its words.
+  const cardHead = (t, k) => `<div class="chd"><h3>${t}</h3><button type="button" class="qm" data-words="${k}" aria-label="What the words under ${t} mean" title="What do these words mean?">?</button></div>`;
+  // The photo of one piece of a set. Icons are numbered 1 goblet, 2 plume, 3 circlet, 4 flower, 5 sands.
+  const pieceIcon = (s, pc) => s.icon.replace(/_\d\.png$/, `_${s.two ? GT.PIECE[pc] : 3}.png`);
+  function setBtn(m, k, lab) {
+    const s = setById(m.a[k]);
+    return `<button type="button" class="wpick" data-a="picks" data-k="${k}">${s ? `<span class="pic r${s.rarity}">${img(s.icon, '')}</span><span><b>${esc(s.name)}</b><small>${lab}</small></span><span class="wp-go">Change</span>` : `<span class="pic empty" aria-hidden="true"></span><span><b>Choose an artifact set</b><small>${lab}</small></span>`}</button>`;
+  }
+  // One artifact with its photo. With 2 + 2, the fifth piece can come from any set, so the circlet shows no photo.
+  function piece(m, pc, body) {
+    const two = m.a.s1 && m.a.mode !== '4', s = setById(!two ? m.a.s1 : pc === 'flower' || pc === 'plume' ? m.a.s1 : pc === 'circlet' ? '' : m.a.s2);
+    return `<div class="piece ${pc}"><span class="pic ${s ? `r${s.rarity}` : 'empty'}"${s ? ` title="${esc(s.name)}"` : ''}>${s ? img(pieceIcon(s, pc), '') : ''}</span>${body}</div>`;
   }
 
   // Contents of the "Add a hit" dialog: every party member's talent hits, plus other kinds of rows.
@@ -911,7 +1020,7 @@
     return (mine.length ? `<h4 class="qh">From your team</h4>${mine.map(row).join('')}` : '') + `<h4 class="qh">Other sets and weapons</h4>${common.map(row).join('')}`;
   }
   function renderQB() { const q = $('#qb'); if (q) q.innerHTML = qbHTML(); }
-  function renderSlots() { const s = $('#slots'); if (s) s.innerHTML = slotsHTML(); summoned.clear(); renderShell(); }
+  function renderSlots() { const s = $('#slots'); if (s) s.innerHTML = slotsHTML(); summoned.clear(); renderShell(); navTeam(); }
   let lastSel = -1;
   function renderBuild() {
     const b = $('#build'); if (!b) return;
@@ -1010,6 +1119,7 @@
       f.style.setProperty('--h', topShare > 0 ? (0.08 + 0.84 * share / topShare).toFixed(3) : '0.08');
       if (dd) dd.innerHTML = `<b>${fmt(per[m.id] / time)}</b><small>${pct(share)} of team</small>`;
       const pm = document.getElementById('pm-' + m.id), meta = metaHTML(m); if (pm && pm.innerHTML !== meta) pm.innerHTML = meta;
+      const pg = document.getElementById('pg-' + m.id), gsig = [m.w.id, m.a.mode, m.a.s1, m.a.s2, !!WP[m.w.id]].join(); if (pg && pg.dataset.sig !== gsig) { pg.dataset.sig = gsig; pg.innerHTML = gearHTML(m); }
     });
     // build panel numbers
     const m = S.team[S.sel], ms = A.stats[m.id], c = charOf(m);
@@ -1200,11 +1310,61 @@
   }
   function setsList() {
     const list = L.sets.filter(x => matches(x, 'set'));
-    return list.length ? list.map(s => `<article class="setc">${img(s.icon, '', 'si')}<div><h3>${esc(s.name)} <small>up to ${s.rarity}★</small></h3>${s.two ? `<p><b>2-piece</b> ${esc(s.two)}</p><p><b>4-piece</b> ${esc(s.four)}</p>` : `<p><b>1-piece</b> ${esc(s.one)}</p>`}</div></article>`).join('') : `<p class="note">No sets match.</p>`;
+    return list.length ? list.map(s => `<article class="setc" id="set-${s.id}"><div class="setp">${(s.two ? ['flower', 'plume', 'sands', 'goblet', 'circlet'] : ['circlet']).map(p => `<span class="pic r${s.rarity}" title="${p[0].toUpperCase() + p.slice(1)}">${img(pieceIcon(s, p), '')}</span>`).join('')}</div><div><h3>${esc(s.name)} <small>up to ${s.rarity}★</small></h3>${s.two ? `<p><b>2-piece</b> ${esc(s.two)}</p><p><b>4-piece</b> ${esc(s.four)}</p>` : `<p><b>1-piece</b> ${esc(s.one)}</p>`}</div></article>`).join('') : `<p class="note">No sets match.</p>`;
   }
   function setsHTML() {
-    return `<section class="page"><div class="sh"><div><h1>Artifact sets</h1><p>All ${L.sets.length} sets with their 2-piece and 4-piece effects.</p></div></div>${filterBar('set')}<div class="slist" id="grid">${setsList()}</div></section>`;
+    return `<section class="page"><div class="sh"><div><h1>Artifact sets</h1><p>All ${L.sets.length} sets with photos of every piece and their 2-piece and 4-piece effects.</p></div></div>${filterBar('set')}<div class="slist" id="grid">${setsList()}</div></section>`;
   }
+  // ---------- dictionary (words in js/dictionary.js) ----------
+  const EMB = { Anemo: 'Wind', Geo: 'Rock', Electro: 'Electric', Dendro: 'Grass', Hydro: 'Water', Pyro: 'Fire', Cryo: 'Ice' };
+  const bare = n => n.replace(/["“”]/g, '');
+  function termPic(x) {
+    const p = x.pic || {};
+    if (p.el) return `<span class="tp els">${p.el.map(e => `<span style="--el:${ELV(e)}">${img(`${D.ASSET}UI_Buff_Element_${EMB[e]}.png`, '')}</span>`).join('')}</span>`;
+    const hit = p.ch ? L.chars.find(c => c.name === p.ch) : p.w ? L.weapons.find(w => bare(w.name) === p.w) : p.set ? L.sets.find(s => s.name === p.set) : null;
+    if (!hit) return '<span class="tp"><span class="pic empty"></span></span>';
+    return `<span class="tp"><span class="pic r${hit.rank || hit.rarity}" title="${esc(hit.name)}">${img(p.pc ? pieceIcon(hit, p.pc) : hit.icon, '')}</span></span>`;
+  }
+  const termHTML = x => `<article class="term" id="word-${x.id}">${termPic(x)}<div><h3>${esc(x.t)}</h3><p>${esc(x.d)}</p></div></article>`;
+  let dcat = '';
+  function dictList() {
+    const found = GT.find(filt.q).filter(x => !dcat || x.g === dcat);
+    if (!found.length) return '<p class="note">No words match. Try a shorter one, such as "crit".</p>';
+    if (filt.q.trim()) return `<div class="tgrid">${found.map(termHTML).join('')}</div>`;
+    return GT.GROUPS.map(([k, n]) => { const xs = found.filter(x => x.g === k); return xs.length ? `<section class="tg"><h2>${n}</h2><div class="tgrid">${xs.map(termHTML).join('')}</div></section>` : ''; }).join('');
+  }
+  function dictHTML() {
+    return `<section class="page"><div class="sh"><div><h1>Dictionary</h1><p>${GT.T.length} words Genshin players use, in plain English.</p></div></div>
+      <div class="filters"><label class="f search"><span>Search</span><input id="fq" type="search" value="${esc(filt.q)}" placeholder="A word, such as ER or vape" autocomplete="off"></label><div class="chips">${GT.GROUPS.map(([k, n]) => `<button type="button" class="chip${dcat === k ? ' on' : ''}" aria-pressed="${dcat === k}" data-dcat="${k}">${n}</button>`).join('')}</div></div><div id="grid">${dictList()}</div></section>`;
+  }
+  function openWords(k) {
+    const d = $('#words'); d.innerHTML = `<div class="pk"><div class="pkh"><h2 id="wordsh">What these words mean</h2><button type="button" data-wclose>Close</button></div><div class="tgrid">${GT.HELP[k].map(id => termHTML(GT.T.find(x => x.id === id))).join('').replace(/ id="word-[^"]+"/g, '')}</div><p class="note"><a href="#dictionary" data-wclose>Open the whole dictionary</a></p></div>`;
+    if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+  }
+  const shut = d => { if (d.close) d.close(); else d.removeAttribute('open'); };
+  // Search everything from the top bar: pages, characters, weapons, sets and words.
+  function findHTML(q) {
+    q = q.trim().toLowerCase();
+    const row = (href, pic, t, sub) => `<a class="fr" href="${href}">${pic}<span><b>${esc(t)}</b><small>${esc(sub)}</small></span></a>`;
+    const pic = x => `<span class="pic r${x.rank || x.rarity}">${img(x.icon, '')}</span>`;
+    const by = (list, n) => list.map(x => { const t = bare(x.name).toLowerCase(); return [t.startsWith(q) ? 0 : t.split(/[\s-]+/).some(w => w.startsWith(q)) ? 1 : t.includes(q) ? 2 : 9, x]; }).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0]).slice(0, n).map(x => x[1]);
+    if (!L) return '<p class="note">Still loading. Try again in a moment.</p>';
+    const groups = q ? [
+      ['Characters', by(L.chars, 6).map(c => row('#character/' + c.id, pic(c), c.name, `${c.el}, ${c.wname}`))],
+      ['Weapons', by(L.weapons, 5).map(w => row('#weapon/' + w.id, pic(w), w.name, `${w.rank}★ ${w.tname}`))],
+      ['Artifact sets', by(L.sets, 5).map(s => row('#artifacts/' + s.id, pic(s), s.name, s.two || s.one))],
+      ['Dictionary', GT.find(q).slice(0, 5).map(x => row('#dictionary/' + x.id, termPic(x), x.t, x.d))]
+    ] : [['Newest characters', L.chars.filter(plain).slice(0, 6).map(c => row('#character/' + c.id, pic(c), c.name, `${c.el}, ${c.wname}`))]];
+    return groups.filter(g => g[1].length).map(([n, r]) => `<section><h3>${n}</h3>${r.join('')}</section>`).join('') || '<p class="note">Nothing matches. Check the spelling, or try part of the name.</p>';
+  }
+  function openFind() {
+    const d = $('#find'); if (d.open) return; toggleMenu(false);
+    d.innerHTML = `<div class="fd"><div class="fdh"><label class="vh" for="findq">Search the site</label><input id="findq" type="search" placeholder="Search characters, weapons, artifacts and words" autocomplete="off"><button type="button" data-wclose>Close</button></div><div id="findr">${findHTML('')}</div></div>`;
+    if (d.showModal) d.showModal(); else d.setAttribute('open', ''); $('#findq').focus();
+  }
+  function toggleMenu(on) { const h = $('.top'), b = $('#menub'); h.classList.toggle('open', on); b.setAttribute('aria-expanded', on); b.setAttribute('aria-label', on ? 'Close the menu' : 'Open the menu'); }
+  // How many characters are in the team, next to Calculator in the top bar.
+  function navTeam() { const n = $('#navteam'); if (!n || !S) return; const k = S.team.filter(m => m.aid).length; n.hidden = !k; n.innerHTML = `${k}<span class="vh"> in your team</span>`; }
   function aboutHTML() { return $('#about-tpl').innerHTML; }
 
   // ---------- landing page ----------
@@ -1223,6 +1383,7 @@
       ['DBgFuu5Lrww', 'Character trailer: Vesna, "Spring Morning Dance"'],
       ['6gFCnMLSw-Y', 'Version 7.2 "Hour of Ruin" trailer']
     ],
+    duo: [{ name: 'Zhongli', start: 24 }, { name: 'Neuvillette', start: 46 }],   // the split feature on the landing page, and the second each video starts at
     // each character's official trailer or demo, played as the intro on their page. Taken from the official channel's
     // Character Demo, Character Teaser and Snezhnaya Trailers playlists and checked with oEmbed (uploader and title).
     // Launch characters without a wide official video keep their splash art.
@@ -1234,12 +1395,12 @@
     { title: 'Stygian Onslaught', q: 'genshin impact stygian onslaught', vids: [['CAoqzr9gxeU', '7.2 Dire Stygian Onslaught', 'Mayaona'], ['tmjCi0NRQPk', 'C0R1 Dire, 7.2 Stygian Onslaught', 'San']] }
   ];
   const ytThumb = id => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
-  const ytEmbed = (id, bg) => `https://www.youtube-nocookie.com/embed/${id}?` + (bg
-    ? `autoplay=1&mute=1&loop=1&playlist=${id}&controls=0&disablekb=1&fs=0&iv_load_policy=3&modestbranding=1&playsinline=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`
+  const ytEmbed = (id, bg, start) => `https://www.youtube-nocookie.com/embed/${id}?` + (bg
+    ? `autoplay=1&mute=1&loop=1&playlist=${id}&controls=0&disablekb=1&fs=0&iv_load_policy=3&modestbranding=1&playsinline=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(location.origin)}${start ? `&start=${start}` : ''}`
     : 'autoplay=1&rel=0&modestbranding=1&playsinline=1');
   // A muted background video, shown only once YouTube reports it's playing (plus a moment for its title overlay to
   // clear), so a blocked or slow video never covers what's underneath.
-  const bgVideo = (id, cls) => `<div class="ytwrap ${cls}" aria-hidden="true"><iframe class="ytbg" src="${ytEmbed(id, true)}" title="" tabindex="-1" allow="autoplay; encrypted-media"></iframe></div>`;
+  const bgVideo = (id, cls, start) => `<div class="ytwrap ${cls}" aria-hidden="true"><iframe class="ytbg" src="${ytEmbed(id, true, start)}" title="" tabindex="-1" allow="autoplay; encrypted-media"></iframe></div>`;
   addEventListener('message', e => {
     if (!/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin)) return;
     let d; try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (er) { return; }
@@ -1264,6 +1425,40 @@
         <div class="vrow">${g.vids.map(v => vidCard(v[0], v[1], v[2])).join('')}</div></div>`).join('')}</div>`;
   }
 
+  // Two characters side by side on the landing page, each with their official video playing muted behind them.
+  function duoHTML() {
+    const cs = L ? YT.duo.map(d => L.chars.find(c => c.name === d.name)).filter(c => c && YT.chars[c.name]) : [];
+    if (cs.length !== 2) return '';
+    return `<section class="duo" aria-label="${esc(cs[0].name)} and ${esc(cs[1].name)}"><div class="duo-in">${cs.map((c, i) => `<div class="duo-p ${i ? 'b' : 'a'}" style="--el:${ELV(c.el)}"><div class="duo-art" data-duo="${esc(YT.chars[c.name])}" data-start="${YT.duo[i].start}">${img(splashOf(c), '')}</div></div>`).join('')}
+      <span class="duo-seam" aria-hidden="true" style="--ea:${ELV(cs[0].el)};--eb:${ELV(cs[1].el)}"></span></div>
+      ${cs.map((c, i) => `<div class="duo-t ${i ? 'b' : 'a'}" style="--el:${ELV(c.el)}"><span class="tag el"><span class="dot"></span>${esc(c.el)}</span><h2>${esc(c.name)}</h2>
+        <p class="duo-n" data-solo="${esc(c.id)}" hidden><b>0</b> DPS alone, with a usual build</p>
+        <div class="acts"><button type="button" class="pri" data-a="addteam" data-id="${esc(c.id)}">Add to my team</button><button type="button" class="sec" data-yt="${esc(YT.chars[c.name])}" data-ytt="${esc(c.name)}: official character video">Watch with sound</button></div></div>`).join('')}</section>`;
+  }
+  // The videos load when the feature comes into view and stop when it leaves, so they never play unseen.
+  const duoWatch = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
+    const box = e.target, v = box.querySelector('.ytwrap');
+    if (e.isIntersecting && !v && !quietVideo()) box.insertAdjacentHTML('beforeend', bgVideo(box.dataset.duo, 'duo-video', +box.dataset.start));
+    else if (!e.isIntersecting && v) v.remove();
+  }), { threshold: 0.15 }) : null;
+  // One character's DPS alone with a usual build, worked out by the calculator without touching the team on screen.
+  async function soloDps(id) {
+    const s = norm({ team: [{ aid: id }] }), m = s.team[0]; await ensure(m);
+    if (!await usualBuild(m, [])) return 0;
+    const r = await evalTeam(s); return r ? r.dps : 0;
+  }
+  const soloWatch = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(async e => {
+    if (!e.isIntersecting) return; soloWatch.unobserve(e.target);
+    for (const p of e.target.querySelectorAll('[data-solo]')) { const n = await soloDps(p.dataset.solo).catch(() => 0); if (n > 0) { p.hidden = false; tween(p.querySelector('b'), n); } }
+  }), { rootMargin: '200px' }) : null;
+  // The 3D stone and water around the pair (js/duo3d.js) is a finishing touch: the section works the same without it.
+  function startDuo3D(n = 0) {
+    const d = $('.duo'); if (!d || view !== 'home') return;
+    if ($('#loader') || (!window.Duo3D && n < 40)) { setTimeout(startDuo3D, 250, $('#loader') ? n : n + 1); return; }
+    if (window.Duo3D) Duo3D.start(d);
+  }
+  const startDuo = () => { if ($('.duo')) { if (soloWatch) { soloWatch.disconnect(); soloWatch.observe($('.duo')); } startDuo3D(); } if (duoWatch) { duoWatch.disconnect(); document.querySelectorAll('[data-duo]').forEach(b => duoWatch.observe(b)); } };
+
   function homeHTML() {
     const feat = L ? L.chars.filter(c => c.rank === 5 && plain(c)).slice(0, 6) : [];
     const newest = L ? L.chars.filter(plain).slice(0, 8) : [];
@@ -1287,6 +1482,7 @@
   <div class="stage" id="stage" aria-label="Newest five-star characters" style="--el:${feat[0] ? ELV(feat[0].el) : 'var(--gold)'}">${stage}</div>
 </section>
 <section class="home-sec reveal" id="yourteam" hidden></section>
+${duoHTML()}
 <section class="home-sec reveal">
   <h2>Three steps</h2>
   <ol class="steps">
@@ -1367,6 +1563,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     if (view === 'characters') g.innerHTML = charsGrid();
     if (view === 'weapons') g.innerHTML = weaponsList();
     if (view === 'artifacts') g.innerHTML = setsList();
+    if (view === 'dictionary') g.innerHTML = dictList();
     document.querySelectorAll('.filters .chip').forEach(b => {
       const on = (b.dataset.fel && filt.el === b.dataset.fel) || (b.dataset.fwt && filt.wt === b.dataset.fwt) || (b.dataset.fr && filt.r === +b.dataset.fr);
       b.classList.toggle('on', !!on); b.setAttribute('aria-pressed', !!on);
@@ -1375,18 +1572,18 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
 
   // ---------- picker dialog ----------
   let pick = null;
-  function openPicker(kind, i, multi) {
+  function openPicker(kind, i, multi, key) {
     const dlg = $('#pick');
-    pick = { kind, i, multi: !!multi, first: i };
+    pick = { kind, i, multi: !!multi, first: i, key };
     Object.assign(filt, { q: '', el: '', wt: '', r: 0 });
     const m = S.team[i], c = charOf(m);
     if (kind === 'weapon' && c) filt.wt = c.weapon;
     const chips = kind === 'char'
       ? CEL.map(e => `<button type="button" class="chip" aria-pressed="false" data-fel="${e}"><span class="dot" style="--el:${ELV(e)}"></span>${e}</button>`).join('')
       : [5, 4, 3].map(r => `<button type="button" class="chip" aria-pressed="false" data-fr="${r}">${r}★</button>`).join('');
-    dlg.innerHTML = `<div class="pk"><div class="pkh"><h2 id="pkt">${kind === 'char' ? (multi ? 'Pick your team' : 'Choose a character') : `Choose a weapon for ${esc(c.name)}`}</h2>${multi ? '<div class="pkteam" id="pkteam" aria-live="polite"></div>' : ''}<button type="button" class="${multi ? 'pri' : ''}" data-close>${multi ? 'Done' : 'Close'}</button></div>
-      <div class="filters"><label class="f search"><span>Search</span><input id="fq" type="search" placeholder="Name" autocomplete="off"></label><div class="chips">${chips}</div></div>
-      <div class="${kind === 'char' ? 'cgrid' : 'wgrid'}" id="pgrid"></div></div>`;
+    dlg.innerHTML = `<div class="pk"><div class="pkh"><h2 id="pkt">${kind === 'char' ? (multi ? 'Pick your team' : 'Choose a character') : `Choose ${kind === 'set' ? 'an artifact set' : 'a weapon'} for ${esc(c.name)}`}</h2>${multi ? '<div class="pkteam" id="pkteam" aria-live="polite"></div>' : ''}<button type="button" class="${multi ? 'pri' : ''}" data-close>${multi ? 'Done' : 'Close'}</button></div>
+      <div class="filters"><label class="f search"><span>Search</span><input id="fq" type="search" placeholder="Name" autocomplete="off"></label><div class="chips">${chips}</div></div>${kind === 'set' ? `<p class="note">Best first. The percentage is how much your team's DPS would change, with the effects this character can use.</p>` : ''}
+      <div class="${kind === 'char' ? 'cgrid' : kind === 'set' ? 'sgrid' : 'wgrid'}" id="pgrid"></div></div>`;
     renderPick();
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
     const q = $('#fq', dlg); if (q && matchMedia('(pointer:fine)').matches) q.focus();
@@ -1395,6 +1592,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     const g = $('#pgrid'); if (!g || !pick) return;
     const pt = $('#pkteam'); if (pt) pt.innerHTML = S.team.map(m => { const c = charOf(m); return c ? `<span class="pic sm r${c.rank}">${img(c.icon, c.name)}</span>` : '<span class="pic sm empty"></span>'; }).join('') + `<span class="vh">${filled().length} of 4 picked</span>`;
     if (pick.kind === 'char') g.innerHTML = charsGrid(pick);
+    else if (pick.kind === 'set') g.innerHTML = setsPick();
     else {
       const list = L.weapons.filter(w => w.type === filt.wt && (!filt.q || w.name.toLowerCase().includes(filt.q.toLowerCase())) && (!filt.r || w.rank === filt.r));
       g.innerHTML = list.map(w => `<button type="button" class="wi-b" data-pick="${w.id}"><span class="pic r${w.rank}">${img(w.icon, '')}</span><span><b>${esc(w.name)}</b><small>${stars(w.rank)}${w.sp ? ' · ' + esc(D.PNAME[w.sp]) : ''}</small></span></button>`).join('') || '<p class="note">No weapons match.</p>';
@@ -1403,6 +1601,20 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
       const on = (b.dataset.fel && filt.el === b.dataset.fel) || (b.dataset.fwt && filt.wt === b.dataset.fwt) || (b.dataset.fr && filt.r === +b.dataset.fr);
       b.classList.toggle('on', !!on); b.setAttribute('aria-pressed', !!on);
     });
+  }
+  // Every set worn by this character in turn, to see what each does to the team's DPS.
+  function rankSets(i, key) {
+    const tot = id => trial(s => { const m = s.team[i]; m.a[key] = id; m.fx = noSetFx(m.fx); }).tot, now = computeAll().tot;
+    return new Map(L.sets.filter(s => s.two).map(s => [s.id, now > 0 ? tot(s.id) / now - 1 : 0]));
+  }
+  const noSetFx = fx => Object.fromEntries(Object.entries(fx || {}).filter(([k]) => !k.startsWith('s-')));
+  function setsPick() {
+    const m = S.team[pick.i], c = charOf(m), cur = m.a[pick.key], four = pick.key === 's1' && m.a.mode === '4';
+    const rank = pick.rank || (pick.rank = rankSets(pick.i, pick.key)), q = filt.q.toLowerCase();
+    const list = L.sets.filter(s => s.two && (!q || (s.name + ' ' + s.two + ' ' + s.four).toLowerCase().includes(q)) && (!filt.r || s.rarity === filt.r)).sort((a, b) => rank.get(b.id) - rank.get(a.id) || b.rarity - a.rarity);
+    const diff = s => { if (s.id === cur) return '<em class="on">Wearing</em>'; const d = rank.get(s.id) * 100; return `<em class="${d >= 0.05 ? 'up' : d <= -0.05 ? 'down' : ''}">${d >= 0.05 ? '+' : d <= -0.05 ? '−' : ''}${Math.abs(d).toFixed(1)}%</em>`; };
+    return list.map(s => `<button type="button" class="sp" data-pick="${s.id}"${s.id === cur ? ' aria-current="true"' : ''}><span class="pic r${s.rarity}">${img(s.icon, '')}</span><span class="sp-t"><span class="sp-n"><b>${esc(s.name)}</b>${diff(s)}</span><span><b>2</b> ${esc(s.two)}</span>${four ? `<span><b>4</b> ${esc(s.four)}</span>${setNeeds(s.name, m, c) ? `<span class="miss">Not counted: ${esc(setNeeds(s.name, m, c))}.</span>` : ''}` : ''}</span></button>`).join('')
+      + (cur && !q ? '<button type="button" class="sp none" data-pick="none"><span class="pic empty" aria-hidden="true"></span><span class="sp-t"><b>No set</b><span>Five pieces that don\'t match</span></span></button>' : '') || '<p class="note">No sets match.</p>';
   }
   function closePicker() { const d = $('#pick'); if (d.close) d.close(); else d.removeAttribute('open'); pick = null; }
   async function choose(id) {
@@ -1421,10 +1633,39 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     }
     closePicker();
     const m = S.team[i];
+    if (kind === 'set') {
+      m.a[p.key] = id === 'none' ? '' : id; m.fx = noSetFx(m.fx); if (!m.a.s1) { m.a.s1 = m.a.s2; m.a.s2 = ''; m.a.mode = '4'; }
+      renderCalcParts(); commit();
+      const t = document.querySelector(`[data-a="picks"][data-k="${p.key}"]`) || document.querySelector('[data-a="picks"]'); if (t) t.focus({ preventScroll: true });
+      return;
+    }
     if (kind === 'char') await setChar(i, id);
     else { m.w.id = id; m.w.r = GW.refine(L.weapons.find(w => w.id === id) || { rank: 5 }); m.fx = Object.fromEntries(Object.entries(m.fx || {}).filter(([k]) => !k.startsWith('w-'))); await ensure(m); const w = WP[id]; if (w) m.w.lv = w.maxCap < 90 ? `${w.maxCap}/${w.maxCap}` : '90/90'; }
     renderCalcParts(); commit();
     const t = document.querySelector(kind === 'weapon' ? '.wpick' : `.pcard[data-slot="${i}"]`); if (t) t.focus({ preventScroll: true });
+  }
+  // Gives a freshly picked character the build most people use. rs: the team's resonances.
+  async function usualBuild(m, rs) {
+    const c = charOf(m); if (!c) return null;
+    // A usual build to start from: main stats and set from the rotation table, and a 4★ weapon with the stat they want.
+    const r = GR.get(c.name) || {}, [sands, goblet, circlet] = String(r.b || '').split(',');
+    const four = L.weapons.filter(w => w.type === c.weapon && w.rank === 4), want = sands === 'er' ? 'er' : circlet === 'em' ? 'em' : 'cr';
+    const w = (want !== 'em' && four.find(x => GW.isPick(x, GW.pick(c)))) || four.find(x => x.sp === want) || four.find(x => x.sp === 'cr') || four[0] || L.weapons.find(x => x.type === c.weapon);
+    if (w) { m.w.id = w.id; m.w.r = GW.refine(w); await ensure(m); }
+    if (c.rank === 4) m.con = 6; // 4★ characters usually end up at C6, and it changes them a lot
+    m.a.sands = sands || { hp: 'hpP', def: 'defP', em: 'em' }[scaleOf(c)] || 'atkP'; // the stat their talents use
+    if (goblet) m.a.goblet = goblet;
+    if (circlet) m.a.circlet = circlet;
+    const set = L.sets.find(s => s.name === r.set); if (set) { m.a.s1 = set.id; m.a.mode = '4'; }
+    m.inf = infuses(c);
+    // CRIT Rate above 100% is wasted, so start with whichever circlet does more damage.
+    if (m.a.circlet === 'cr') {
+      const val = k => { m.a.circlet = k; const s = memberStats(m, rs); return s ? Math.min(1, s.st.cr) * s.st.cd : 0; };
+      m.a.circlet = val('cd') > val('cr') ? 'cd' : 'cr';
+      const s = memberStats(m, rs), alt = s && s.st.cr > 1 && (four.find(x => x.sp === 'cd') || four.find(x => x.sp === 'atkP'));
+      if (alt) { m.w.id = alt.id; m.w.r = GW.refine(alt); await ensure(m); }
+    }
+    return c;
   }
   async function setChar(i, id) {
     const m = S.team[i], old = m.aid;
@@ -1434,33 +1675,13 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     Object.assign(m, MEMBER(i), { aid: id });
     S.sel = i; summoned.add(i);
     await ensure(m);
-    const c = charOf(m);
-    if (c) {
-      // A usual build to start from: main stats and set from the rotation table, and a 4★ weapon with the stat they want.
-      const r = GR.get(c.name) || {}, [sands, goblet, circlet] = String(r.b || '').split(',');
-      const four = L.weapons.filter(w => w.type === c.weapon && w.rank === 4), want = sands === 'er' ? 'er' : circlet === 'em' ? 'em' : 'cr';
-      const w = (want !== 'em' && four.find(x => GW.isPick(x, GW.pick(c)))) || four.find(x => x.sp === want) || four.find(x => x.sp === 'cr') || four[0] || L.weapons.find(x => x.type === c.weapon);
-      if (w) { m.w.id = w.id; m.w.r = GW.refine(w); await ensure(m); }
-      if (c.rank === 4) m.con = 6; // 4★ characters usually end up at C6, and it changes them a lot
-      m.a.sands = sands || { hp: 'hpP', def: 'defP', em: 'em' }[scaleOf(c)] || 'atkP'; // the stat their talents use
-      if (goblet) m.a.goblet = goblet;
-      if (circlet) m.a.circlet = circlet;
-      const set = L.sets.find(s => s.name === r.set); if (set) { m.a.s1 = set.id; m.a.mode = '4'; }
-      m.inf = infuses(c);
-      // CRIT Rate above 100% is wasted, so start with whichever circlet does more damage.
-      if (m.a.circlet === 'cr') {
-        const val = k => { m.a.circlet = k; const s = memberStats(m, reso()); return s ? Math.min(1, s.st.cr) * s.st.cd : 0; };
-        m.a.circlet = val('cd') > val('cr') ? 'cd' : 'cr';
-        const s = memberStats(m, reso()), alt = s && s.st.cr > 1 && (four.find(x => x.sp === 'cd') || four.find(x => x.sp === 'atkP'));
-        if (alt) { m.w.id = alt.id; m.w.r = GW.refine(alt); await ensure(m); }
-      }
-    }
+    const c = await usualBuild(m, reso());
     if (S.rot === 'custom' && c) say(`${c.name} has no hits in your own rotation yet. Add some under Advanced, or switch it to Worked out for me.`);
     else if (removed) say(`Removed ${removed} rotation rows from the previous character. Undo brings them back.`);
   }
 
   // ---------- router ----------
-  const NAV = ['home', 'calc', 'characters', 'weapons', 'artifacts', 'about'];
+  const NAV = ['home', 'calc', 'characters', 'weapons', 'artifacts', 'dictionary', 'about'];
   let introDone = false;
   async function render() {
     const v = $('#view');
@@ -1468,11 +1689,11 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
       document.body.dataset.view = view;
       document.querySelectorAll('.nav a').forEach(a => { if (a.getAttribute('href') === '#' + (view === 'character' ? 'characters' : view === 'weapon' ? 'weapons' : view)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     };
-    stopShow(); if (window.Home3D) Home3D.stop();
+    stopShow(); if (window.Home3D) Home3D.stop(); if (window.Duo3D) Duo3D.stop();
     if (view === 'home') {
       await swap(() => { nav(); v.innerHTML = homeHTML(); });
       document.title = 'Genshin DPS Calculator';
-      startScene(); startShow(); observeReveals(); fillYourTeam(); return;
+      startScene(); startShow(); observeReveals(); startDuo(); fillYourTeam(); return;
     }
     if (view === 'about') { await swap(() => { nav(); v.innerHTML = aboutHTML(); }); document.title = 'How it works · Genshin DPS Calculator'; return; }
     if (!L) { nav(); v.innerHTML = loadingHTML(); return; }
@@ -1487,6 +1708,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     if (view === 'characters') { await swap(() => { nav(); v.innerHTML = charsHTML(); }); document.title = 'Characters · Genshin DPS Calculator'; return; }
     if (view === 'weapons') { await swap(() => { nav(); v.innerHTML = weaponsHTML(); }); document.title = 'Weapons · Genshin DPS Calculator'; return; }
     if (view === 'artifacts') { await swap(() => { nav(); v.innerHTML = setsHTML(); }); document.title = 'Artifact sets · Genshin DPS Calculator'; return; }
+    if (view === 'dictionary') { await swap(() => { nav(); v.innerHTML = dictHTML(); }); document.title = 'Dictionary · Genshin DPS Calculator'; return; }
     if (view === 'character') {
       nav();
       if (!CH[arg]) v.innerHTML = loadingHTML('Opening character');
@@ -1509,10 +1731,12 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     if (h.startsWith('build=')) { await importCode(h.slice(6)); history.replaceState(null, '', location.pathname + location.search + '#calc'); view = 'calc'; await render(); return; }
     const [v, a] = h.split('/');
     view = (v === 'character' || v === 'weapon') && a ? v : NAV.includes(v) ? v : 'home';
-    arg = a || '';
+    arg = a || ''; dcat = ''; toggleMenu(false); ['#find', '#words'].forEach(s => { const d = $(s); if (d && d.open) shut(d); });
     Object.assign(filt, { q: '', el: '', wt: '', r: 0 });
     await render();
     if (h) window.scrollTo(0, 0);
+    const at = arg && (view === 'artifacts' || view === 'dictionary') && document.getElementById((view === 'artifacts' ? 'set-' : 'word-') + arg);
+    if (at) { at.scrollIntoView({ block: 'center', behavior: 'instant' }); at.classList.add('hit'); }
   }
 
   // ---------- share ----------
@@ -1563,7 +1787,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     const side = o => x.n[o] && fieldEl === o && strong;
     if (el === 'Pyro') return x.n.Hydro ? (side('Hydro') ? '' : 'vaporize') : x.n.Cryo ? (side('Cryo') ? '' : 'melt') : '';
     if (el === 'Hydro') return x.n.Pyro && side('Hydro') ? 'vaporize' : '';
-    if (el === 'Cryo') return x.n.Pyro && !x.n.Hydro && side('Cryo') ? 'melt' : '';
+    if (el === 'Cryo') return x.n.Pyro && !x.n.Hydro ? (side('Cryo') ? 'melt' : 'melt?') : ''; // off the field, about half as many Cryo hits find a Pyro aura
     if (el === 'Electro') return x.n.Dendro ? 'aggravate' : '';
     if (el === 'Dendro') return x.n.Electro ? 'spread' : '';
     return '';
@@ -1578,25 +1802,26 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     const push = (m, [label, n, o = {}], mul) => {
       if (typeof n === 'function') n = n(x);
       if (Object.values(o).some(v => typeof v === 'function')) o = Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'function' ? v(x) : v]));
-      if (o.when && !x[o.when]) return;
+      if (o.con) for (const c in o.con) if (m.con >= +c) o = { ...o, ...o.con[c] };
+      if (o.when && !x[o.when] || o.min > m.con || o.max < m.con) return;
       if (o.sh) n /= [x.lc, x.lb, x.lz].filter(Boolean).length || 1; // one effect at a time, so mixed teams split them
       if (o.c) for (const c in o.c) if (m.con >= +c) n = o.c[c];
       n = Math.round(n * mul * k * 10) / 10; if (!(n > 0)) return;
       // "+Name" is an extra hit from a passive, which has no line in a talent table
       const own = label[0] === '+' ? m : null, who = own && o.field ? field : m, c = charOf(who);
       (own ? [null] : entriesOf(c, label)).forEach(f => {
-        const h = f ? entryHit(m, f, n) : Object.assign(HIT('talent', who.id), { name: label.slice(1), el: c.el, cat: 'other', n, atk: 0, [o.stat || 'atk']: o.pct });
+        const h = f ? entryHit(m, f, n) : Object.assign(HIT('talent', who.id), { name: label.slice(1), el: c.el, cat: 'other', n, atk: 0, [o.stat || 'atk']: Array.isArray(o.pct) ? 100 * talV(m, c, o.pct) : o.pct });
         if (o.el && h.kind === 'talent') h.el = o.el;
         if (o.cat) h.cat = o.cat;
         if (o.lu) { h.kind = 'lsd'; h.type = o.lu; h.el = C.LSD[o.lu].el; }
         if (o.bm) h.bm = 100 * talV(m, c, o.bm);
-        if (o.bonus) h.bonus = o.bonus; if (o.rxb) h.rxb = o.rxb;
+        if (o.bonus) h.bonus = o.bonus; if (o.rxb) h.rxb = o.rxb; if (o.cr) h.cr = o.cr; if (o.cd) h.cd = o.cd;
         if (o.add) h[XK[o.add[0]]] = Array.isArray(o.add[1]) ? 100 * talV(m, c, o.add[1]) : o.add[1];
         if (o.fl) h.rfs = o.fl;
         if (h.kind === 'lsd') { h.bb = bb(h.type); if (h.type === 'Stellar-Conduct') h.rec = 8; }
         else if (o.v) {
-          const rx = ampFor(h.el, x, charOf(field).el, strong);
-          if (rx) { h.rx = rx; const b = setRx(m, rx); if (b) h.rxb = (h.rxb || 0) + b; h.rxs = o.v * ((rx === 'aggravate' || rx === 'spread') && x.n.Hydro ? 0.5 : 1); }
+          let rx = ampFor(h.el, x, charOf(field).el, strong); const half = rx === 'melt?'; if (half) rx = 'melt';
+          if (rx) { h.rx = rx; const b = setRx(m, rx); if (b) h.rxb = (h.rxb || 0) + b; h.rxs = o.v * (half ? 0.5 : 1) * ((rx === 'aggravate' || rx === 'spread') && x.n.Hydro ? 0.5 : 1); }
         }
         hits.push(h);
       });
@@ -1626,19 +1851,21 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     if (PHEC.some(e => n[e])) ms.filter(m => charOf(m).el === 'Anemo').forEach(m => {
       const r = GR.get(charOf(m).name) || {}, vv = has4(m, 'Viridescent Venerer');
       if (x.ss && swirled === 'Cryo') { if (!hits.some(h => h.kind === 'lsi')) { lsi('Stellar Swirl (initial)', r.sw || 4); lsi(x.names.includes('Anastasya') ? 'Stellar Swirl (Lv. 2)' : 'Stellar Swirl (Lv. 1)', 5); } }
-      else trans(m, 'Swirl', r.sw || 4, { sel: swirled, name: `${swirled} Swirl`, rxb: vv ? 60 : 0 });
+      else trans(m, 'Swirl', (m === field && r.swOn) || r.sw || 4, { sel: swirled, name: `${swirled} Swirl`, rxb: vv ? 60 : 0 });
     });
     if (n.Dendro && n.Hydro) {
       const nilou = ms.find(m => charOf(m).name === 'Nilou'), pure = nilou && x.els === 2;
-      if (n.Electro) trans(named('Hyperbloom') || by(['Electro']), 'Hyperbloom', 13);
-      else if (n.Pyro) trans(named('Burgeon') || by(['Pyro']), 'Burgeon', 8);
+      if (n.Electro) { trans(named('Hyperbloom') || by(['Electro']), 'Hyperbloom', 14); if (x.lc) lsi('Lunar-Charged', 4.5); else trans(by(['Electro']), 'Electro-Charged', 5.5); }
+      else if (n.Pyro) { trans(named('Burgeon') || by(['Pyro']), 'Burgeon', named('Burgeon') ? 10 : 3); trans(by(['Dendro']), 'Burning', 20); }
       else trans(named('Bloom') || (pure ? ms.find(m => charOf(m).el === 'Dendro') : by(['Dendro'])), 'Bloom', pure ? 16 : 11, { rxb: pure ? 300 : 0 });
     }
-    if (n.Dendro && n.Pyro && !n.Hydro) trans(by(['Dendro']), 'Burning', 40);
-    if (n.Hydro && n.Electro && !n.Dendro) x.lc ? lsi('Lunar-Charged', 8) : trans(by(['Electro']), 'Electro-Charged', 8);
-    if (n.Pyro && n.Electro && !n.Hydro && !n.Dendro) trans(by(['Electro']), 'Overloaded', 6);
+    if (n.Dendro && n.Pyro && !n.Hydro) trans(by(['Dendro']), 'Burning', n.Electro ? 27 : 50);
+    if (n.Hydro && n.Electro && !n.Dendro) x.lc ? lsi('Lunar-Charged', n.Pyro ? 8.8 : 10) : trans(by(['Electro']), 'Electro-Charged', n.Cryo ? 4.3 : n.Pyro ? 11 : 15);
+    if (n.Pyro && n.Electro) trans(by(['Electro']), 'Overloaded', n.Hydro ? 8.4 : 10.5);
     if (n.Cryo && n.Electro && !x.sc) trans(by(['Electro']), 'Superconduct', 4);
-    if (x.lz) lsi('Lunar-Crystallize', 6);
+    if (x.lz) lsi('Lunar-Crystallize', 20);
+    // Ocean-Hued Clam turns healing into a burst of damage every few seconds.
+    ms.forEach(m => { if (has4(m, 'Ocean-Hued Clam')) trans(m, 'Sea-Dyed Foam', 4.5, { rf: 17800 }); });
     const seen = {};
     hits.forEach(h => { const q = hkey(h); seen[q] = (seen[q] || 0) + 1; if (seen[q] > 1) h.dup = seen[q]; });
     return hits;
@@ -1818,6 +2045,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
 
   document.addEventListener('input', e => {
     const el = e.target;
+    if (el.id === 'findq') { $('#findr').innerHTML = findHTML(el.value); return; }
     if (el.id === 'fq') { filt.q = el.value; if (pick) renderPick(); else refreshGrid(); return; }
     if (!S) return;
     if (el.id === 'sheetrx') { sheetRx[S.team[S.sel].id] = el.value; update(); return; }
@@ -1902,6 +2130,11 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     if (b.id === 'updismiss') { b.closest('.upbar')?.remove(); return; }
     if ('close' in b.dataset) { closePicker(); return; }
     // the constellation buttons and talent steppers set their hidden select, which saves through the change handler
+    if (b.dataset.words) { openWords(b.dataset.words); return; }
+    if (b.dataset.wclose != null) { shut(b.closest('dialog')); return; }
+    if (b.dataset.dcat) { dcat = dcat === b.dataset.dcat ? '' : b.dataset.dcat; $('#grid').innerHTML = dictList(); document.querySelectorAll('[data-dcat]').forEach(x => { const on = x.dataset.dcat === dcat; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); return; }
+    if (b.id === 'findb') { openFind(); return; }
+    if (b.id === 'menub') { toggleMenu(!$('.top').classList.contains('open')); return; }
     if (b.dataset.setsel || b.dataset.step) {
       const s = document.getElementById(b.dataset.setsel || b.dataset.step); if (!s) return;
       const v = b.dataset.setsel ? b.dataset.v : String(clamp(+s.value + +b.dataset.d, 1, 10));
@@ -1987,6 +2220,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     const a = b.dataset.a, id = b.dataset.id;
     if (a === 'pickc') { openPicker('char', +b.dataset.i); return; }
     if (a === 'pickw') { openPicker('weapon', S.sel); return; }
+    if (a === 'picks') { openPicker('set', S.sel, false, b.dataset.k); return; }
     if (a === 'clearc') { const i = +b.dataset.i, m = S.team[i]; S.hits = S.hits.filter(h => h.c !== m.id); S.hits.forEach(h => { delete h.co[m.id]; }); S.team[i] = MEMBER(i); renderCalcParts(); commit(); say('Slot emptied. Undo brings it back.'); return; }
     if (a === 'equipw') {
       const i = +b.dataset.i, m = S.team[i]; if (!m || !charOf(m)) return;
@@ -2058,6 +2292,17 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
   $('#pick').addEventListener('click', e => { if (e.target === e.currentTarget) closePicker(); });
   $('#pick').addEventListener('close', () => { if ($('#pick').open) return; /* already open again: this event is late */ pick = null; if (S && view === 'calc' && !S.team[S.sel].aid && S.team.some(m => m.aid)) renderCalcParts(); });
   addEventListener('hashchange', onRoute);
+  ['#find', '#words'].forEach(s => $(s).addEventListener('click', e => { if (e.target === e.currentTarget || e.target.closest('a')) shut($(s)); }));
+  addEventListener('keydown', e => {
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
+    if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey)) { if ($('#loader') || document.querySelector('dialog[open]')) return; e.preventDefault(); openFind(); return; }
+    if (e.key === 'Escape' && $('.top').classList.contains('open')) { toggleMenu(false); $('#menub').focus(); return; }
+    // in the search, the arrow keys move through the results and Enter opens the first one
+    const f = $('#find'); if (!f.open) return; const rows = [...f.querySelectorAll('.fr')], i = rows.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' && rows.length) { e.preventDefault(); rows[Math.min(rows.length - 1, i + 1)].focus(); }
+    else if (e.key === 'ArrowUp' && i >= 0) { e.preventDefault(); (i ? rows[i - 1] : $('#findq')).focus(); }
+    else if (e.key === 'Enter' && e.target.id === 'findq' && rows.length) { e.preventDefault(); rows[0].click(); }
+  });
   addEventListener('claude:export', e => e.detail && e.detail.setRows && e.detail.setRows('#hits', window.__rows || []));
 
   // ---------- loading screen ----------
@@ -2283,6 +2528,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     const v = cfg.videos || {};
     if (isId(v.hero)) YT.hero = v.hero;
     if (Array.isArray(v.gallery)) { const g = v.gallery.filter(x => x && isId(x.id)).map(x => [x.id, String(x.title || '')]); if (g.length) YT.gallery = g; }
+    if (Array.isArray(v.duo)) YT.duo = v.duo.filter(d => d && d.name).slice(0, 2).map(d => ({ name: String(d.name), start: Math.max(0, Math.floor(+d.start) || 0) }));
     if (v.characters && typeof v.characters === 'object') { const c = {}; for (const k in v.characters) if (isId(v.characters[k])) c[k] = v.characters[k]; YT.chars = c; }
     if (Array.isArray(cfg.endgame)) {
       const eg = cfg.endgame.filter(g => g && g.title).map(g => ({ title: String(g.title), q: String(g.search || g.title), vids: (Array.isArray(g.videos) ? g.videos : []).filter(x => x && isId(x.id)).map(x => [x.id, String(x.title || ''), String(x.by || '')]) }));
