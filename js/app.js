@@ -82,6 +82,17 @@
     { id: 'anastasya', who: '10000149', name: 'Anastasya: Accolades', note: 'Party CRIT DMG +12% after her skill. While she is off the field, her burst also raises party Stellar reaction DMG.', party: true, fx: (q, x) => ({ cd: 0.12, stel: teamX().st && fieldOf() !== x.m ? tn(x, 'bu', /Reaction DMG Increase/i) : 0 }) },
     { id: 'columbina', who: '10000125', name: 'Columbina: Moonlit Melancholy', note: 'Party Lunar reaction DMG Bonus in her Lunar Domain.', party: true, fx: (q, x) => ({ lun: teamX().lunar ? tn(x, 'bu', /Lunar Reaction DMG Bonus/i) : 0 }) },
     { id: 'illuga', who: '10000127', name: "Illuga: Oriole-Song", note: "Flat DMG from Illuga's Elemental Mastery on the team's Geo and Lunar-Crystallize hits.", party: true, fx: (q, x) => { const k = Math.min(3, (x.n.Geo || 0) + (x.n.Hydro || 0)) - 1, em = x.ms.st.em; return { geoF: em * (tn(x, 'bu', /^Geo DMG Bonus/i) + [0.07, 0.14, 0.24][Math.max(0, k)]), lzF: teamX().lz ? em * (tn(x, 'bu', /Lunar-Crystallize Reaction DMG Bonus/i) + [0.48, 0.96, 1.6][Math.max(0, k)]) : 0 }; } },
+    { id: 'oath', who: '10000127', name: "Illuga: Lightkeeper's Oath", note: "Teammates' Geo DMG gets CRIT Rate +5% and CRIT DMG +10% (10% and 30% at C6). With two Nod-Krai characters, Elemental Mastery +50 (80 at C6). From C4, the character on the field gets 200 DEF.", party: true, notSelf: true,
+      fx: (q, x) => { const six = x.m.con >= 6; return { em: teamX().moon > 1 ? (six ? 80 : 50) : 0, cr: six ? 0.1 : 0.05, cd: six ? 0.3 : 0.1, def: x.m.con >= 4 ? 200 : 0 }; },
+      per: (r, m) => { const { cr, cd, def, ...o } = r; return { ...o, ...(charOf(m).el === 'Geo' ? { cr, cd } : {}), ...(fieldOf() === m ? { def } : {}) }; } },
+    { id: 'moonsign', find: ms => { const t = teamX(); return t.lunar && t.moon > 1 ? ms.find(m => !MOON.includes(charOf(m).name)) : null; }, stat: true, name: 'Moonsign: Ascendant Gleam', note: 'With two Nod-Krai characters, any other character who uses a skill or burst raises party Lunar reaction DMG, by up to 36%. It grows with their ATK, Max HP, DEF or Elemental Mastery, depending on their element. The best one in the team counts.', party: true,
+      fx: (q, x) => ({ lun: Math.max(0, ...filled().filter(m => !MOON.includes(charOf(m).name) && x.all[m.id]).map(m => { const s = x.all[m.id].st, e = charOf(m).el; return Math.min(0.36, e === 'Hydro' ? s.hp * 0.000006 : e === 'Geo' ? s.def * 0.0001 : e === 'Dendro' || e === 'Anemo' ? s.em * 0.000225 : s.atk * 0.00009); })) }) },
+    { id: 'odette', who: '10000150', name: 'Odette: Marvelous Splendor', note: "Teammates' Stellar reaction DMG +60% while her Dance Double is out (90% from C1). C2 adds ATK and lowers enemy RES, and C4 adds half of her burst's bonus.", party: true, notSelf: true,
+      fx: (q, x) => { const t = teamX(), c = x.m.con, n = c >= 1 ? 6 : 4; return t.st ? { stel: 0.15 * n + (c >= 4 ? 0.5 * tn(x, 'bu', /Reaction DMG Bonus/i) : 0), atkP: c >= 2 ? 0.07 * n : 0, ...(c >= 2 ? { shred: t.sc ? { Cryo: 20, Electro: 20 } : { Cryo: 20, Anemo: 20 } } : {}) } : {}; } },
+    { id: 'alyosha', who: '10000148', name: "Alyosha: Hunter's Precision", note: 'The character on the field gets ATK, and Stellar-Conduct DMG +20%.', one: true, fx: (q, x) => ({ atkP: tn(x, 'sk', /Precision ATK Bonus/i), sc: teamX().sc ? 0.2 : 0 }) },
+    { id: 'cryotrav', find: ms => teamX().st ? ms.find(m => /-cryo$/.test(m.aid)) : null, stat: true, name: 'Cryo Traveler: Frostglow', note: "From C2, the character on the field gets Elemental Mastery +120. At C6, teammates' Stellar reaction DMG +40%.", party: true, notSelf: true,
+      fx: (q, x) => ({ stel: x.m.con >= 6 ? 0.4 : 0, em: x.m.con >= 2 ? 120 : 0 }), per: (r, m) => { const { em, ...o } = r; return fieldOf() === m && em ? { ...o, em } : o; } },
+    { id: 'linnea', who: '10000130', name: 'Linnea: Field Observation Notes', note: 'Enemy Geo RES −15%, or −30% with two Nod-Krai characters.', fx: () => ({ shred: { Geo: teamX().moon > 1 ? 30 : 15 } }) },
     { id: 'hymn', who: '10000119', name: 'Lauma: Pale Hymn', note: "Flat DMG from Lauma's Elemental Mastery on bloom reactions, and Lunar-Bloom CRIT Rate +10% and CRIT DMG +20%.", party: true, fx: (q, x) => ({ blF: x.ms.st.em * tn(x, 'bu', /^Bloom, Hyperbloom/i), ...(teamX().lb ? { lbF: x.ms.st.em * tn(x, 'bu', /^Lunar-Bloom DMG Increase/i), lbcr: 0.1, lbcd: 0.2 } : {}) }) },
     { id: 'xilonen', who: '10000103', name: "Xilonen: Yohual's Scratch", note: "Enemy RES goes down for Geo and for the team's Pyro, Hydro, Cryo and Electro.", fx: (q, x) => { const v = 100 * tn(x, 'sk', /RES Decrease/i), l = ['Pyro', 'Hydro', 'Cryo', 'Electro'].filter(e => x.n[e]); const o = Object.fromEntries(l.map(e => [e, v])); if (l.reduce((s, e) => s + x.n[e], 0) < 3) o.Geo = v; return { shred: o }; } },
     { id: 'citlali', who: '10000107', name: "Citlali: Mamaloaco's Frigid Rain", note: 'Enemy Pyro and Hydro RES −20% after Melt or Frozen.', fx: (q, x) => ({ shred: x.n.Pyro || x.n.Hydro ? { Pyro: 20, Hydro: 20 } : {} }) },
@@ -451,14 +462,15 @@
       for (const k in r) if (!r[k]) delete r[k];
       if (!Object.keys(r).length) { if (res) info[d.id] = res; return; }
       const targets = d.party ? filled().filter(m => !(d.notSelf && ctx && ctx.m.id === m.id)).map(m => m.id) : (q.to ? [q.to] : []);
-      targets.forEach(t => addX(t, r));
+      targets.forEach(t => addX(t, d.per ? d.per(r, S.team.find(m => m.id === t)) : r));
       const [k, v] = Object.entries(r)[0] || [];
       const val = k ? (D.FLAT.has(k) ? `+${fmt(v)} ${k === 'em' ? 'EM' : k.toUpperCase()}` : /F$/.test(k) ? `+${fmt(v)} flat DMG` : `+${fmt1(v * 100)}% ${FXN[k] || (ELS.includes(k) ? Object.keys(r).filter(e => ELS.includes(e) && r[e] === v).join(' and ') : k) + ' DMG'}`) : '';
       info[d.id] = val + (d.party ? (d.notSelf ? ' to the others' : ' to the team') : targets[0] ? ` to ${memberName(targets[0])}` : '') + (res ? `, ${res}` : '');
     };
-    active.filter(d => !d.who || d.id === 'zl').forEach(d => applyQB(d, null));
+    const late = d => (d.who || d.stat) && d.id !== 'zl'; // needs the giver's finished stats
+    active.filter(d => !late(d)).forEach(d => applyQB(d, null));
     const p1 = pass();
-    active.filter(d => d.who && d.id !== 'zl').forEach(d => { const m = present[d.who]; if (p1[m.id]) applyQB(d, { m, c: charOf(m), ms: p1[m.id], all: p1, n: R.n }); });
+    active.filter(late).forEach(d => { const m = d.who ? present[d.who] : qbBy(d); if (!m) return; if (p1[m.id]) applyQB(d, { m, c: charOf(m), ms: p1[m.id], all: p1, n: R.n }); });
     const stats = pass();
     const team = S.team.map(m => ({ id: m.id, st: stats[m.id] && stats[m.id].st })).filter(x => x.st);
     // Enemy RES decreases read from constellations and weapon passives
@@ -551,7 +563,7 @@
       <p class="big" id="dps">0</p>
       <p class="hint">Average damage per second over a <span id="secs">20</span>-second fight. New characters start with Great artifacts, so lower that if yours aren't there yet.</p>
       <p class="cmp" id="cmp"></p>
-      <div class="acts"><button type="button" class="pri" id="gosave">Save team</button><button type="button" class="sec" id="share">Copy link</button></div>
+      <div class="acts"><button type="button" class="pri" id="gosave">Save team</button><button type="button" class="sec" id="share">Copy link</button><button type="button" class="sec" data-cmp="">Compare teams</button></div>
     </div>
     <div class="res-w">
       <div id="mainatk"></div>
@@ -641,8 +653,10 @@
     S.hits.forEach(h => { if (h.kind !== 'talent' && num(h.n) > 0) { const t = h.type.replace(/ \(.*/, ''); if (!used.includes(t)) used.push(t); } });
     if (used.length) it.push(['Reactions', used.join(', ')]);
     const need = rx.length && !S.hits.some(h => h.kind === 'talent' && h.rx !== 'none');
+    const est = filled().map(m => charOf(m).name).filter(n => GR.untested(n)), names = est.length > 1 ? est.slice(0, -1).join(', ') + ' and ' + est[est.length - 1] : est[0];
     return (it.length ? `<h2 class="rh">Counted for you</h2><ul class="cntd">${it.map(([a, b]) => `<li><span>${esc(a)}</span><b>${esc(b)}</b></li>`).join('')}</ul>` : '')
-      + (need ? `<p class="note">${esc(rx.join(' and '))} ${rx.length > 1 ? "aren't" : "isn't"} counted yet, so your real damage may be higher. <button type="button" class="link" data-a="addrx">Choose which hits react</button></p>` : '');
+      + (need ? `<p class="note">${esc(rx.join(' and '))} ${rx.length > 1 ? "aren't" : "isn't"} counted yet, so your real damage may be higher. <button type="button" class="link" data-a="addrx">Choose which hits react</button></p>` : '')
+      + (est.length ? `<p class="note">Less certain: ${esc(names)}. ${est.length > 1 ? 'Their' : 'This character\'s'} attack counts are estimates that haven't been checked against a simulator yet.</p>` : '');
   }
 
   // Party lineup: tall portraits with a light pillar sized to each character's share of team damage.
@@ -1560,9 +1574,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     const T = Math.max(5, num(S.time, 20)), k = T / 20, ms = filled(); if (!ms.length) return [];
     const field = fieldOf(), x = teamX(), hits = [], fr = GR.get(charOf(field).name) || {};
     const strong = [].concat(fr.all || [], fr.on || []).some(h => h[2] && h[2].v >= 0.9);
-    // Base DMG of Lunar and Stellar reactions: +14% from the characters who convert them, +7% from Columbina.
-    const conv = x.st || Object.entries(GR.LUNAR).some(([t, l]) => x[t] && l.some(y => y !== 'Columbina' && x.names.includes(y)));
-    const bb = (conv ? 14 : 0) + (x.lunar && x.names.includes('Columbina') ? 7 : 0);
+    const bb = type => GR.base(type, x.names); // Base DMG of Lunar and Stellar reactions, from the characters who unlock them
     const push = (m, [label, n, o = {}], mul) => {
       if (typeof n === 'function') n = n(x);
       if (Object.values(o).some(v => typeof v === 'function')) o = Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'function' ? v(x) : v]));
@@ -1580,7 +1592,8 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
         if (o.bm) h.bm = 100 * talV(m, c, o.bm);
         if (o.bonus) h.bonus = o.bonus; if (o.rxb) h.rxb = o.rxb;
         if (o.add) h[XK[o.add[0]]] = Array.isArray(o.add[1]) ? 100 * talV(m, c, o.add[1]) : o.add[1];
-        if (h.kind === 'lsd') { h.bb = bb; if (h.type === 'Stellar-Conduct') h.rec = 8; }
+        if (o.fl) h.rfs = o.fl;
+        if (h.kind === 'lsd') { h.bb = bb(h.type); if (h.type === 'Stellar-Conduct') h.rec = 8; }
         else if (o.v) {
           const rx = ampFor(h.el, x, charOf(field).el, strong);
           if (rx) { h.rx = rx; const b = setRx(m, rx); if (b) h.rxb = (h.rxb || 0) + b; h.rxs = o.v * ((rx === 'aggravate' || rx === 'spread') && x.n.Hydro ? 0.5 : 1); }
@@ -1608,7 +1621,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     // Reactions that deal their own damage.
     const n = x.n, by = l => ms.find(m => l.includes(charOf(m).el)), named = t => ms.find(m => (GR.get(charOf(m).name) || {}).tr === t);
     const trans = (m, type, c, o) => { if (m && c > 0) hits.push(Object.assign(HIT('trans', m.id), { type, name: type, n: Math.round(c * k * 10) / 10, rxb: setRx(m, type) }, o)); };
-    const lsi = (type, c) => { const els = C.LSI[type].els; hits.push(Object.assign(HIT('lsi', ''), { type, n: Math.round(c * k * 10) / 10, bb, co: Object.fromEntries(ms.filter(m => els.includes(charOf(m).el)).map(m => [m.id, { on: true, b: 0 }])) })); };
+    const lsi = (type, c) => { const els = C.LSI[type].els; hits.push(Object.assign(HIT('lsi', ''), { type, n: Math.round(c * k * 10) / 10, bb: bb(type), co: Object.fromEntries(ms.filter(m => els.includes(charOf(m).el)).map(m => [m.id, { on: true, b: 0 }])) })); };
     const swirled = defEl();
     if (PHEC.some(e => n[e])) ms.filter(m => charOf(m).el === 'Anemo').forEach(m => {
       const r = GR.get(charOf(m).name) || {}, vv = has4(m, 'Viridescent Venerer');
@@ -1686,54 +1699,52 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     if (!t.length) return `<p class="note">No saved teams yet.</p>`;
     return t.map((x, i) => `<div class="steam"><span class="ics">${(x.s && Array.isArray(x.s.team) ? x.s.team : []).map(m => { const c = L && L.chars.find(y => y.id === m.aid); return c ? `<span class="pic sm r${c.rank}">${img(c.icon, c.name)}</span>` : ''; }).join('')}</span>
       <span class="tn"><b>${esc(x.name)}</b><small>${esc(new Date(x.t).toLocaleDateString())}</small></span>
-      <span class="acts"><button type="button" data-lt="${i}">Open</button><button type="button" data-dt="${i}" aria-label="Delete ${esc(x.name)}">Delete</button></span></div>`).join('');
+      <span class="acts"><button type="button" data-lt="${i}">Open</button><button type="button" data-cmp="${i}" aria-label="Compare with ${esc(x.name)}">Compare</button><button type="button" data-dt="${i}" aria-label="Delete ${esc(x.name)}">Delete</button></span></div>`).join('');
+  }
+
+  // Two teams side by side. "now" is the team on screen, a number is a saved team.
+  let vs = ['now', '0'];
+  async function evalTeam(raw) {
+    const s = norm(JSON.parse(JSON.stringify(raw || null))); if (!s || !s.team.some(m => m.aid)) return null;
+    await Promise.all(s.team.map(ensure));
+    const keep = S, sig = rotSig;
+    try {
+      S = s; if (S.rot === 'auto') S.hits = autoHits();
+      const A = computeAll(), time = Math.max(1, num(S.time, 20));
+      const ms = filled().map(m => ({ m, c: charOf(m), w: WP[m.w.id], dps: A.rows.reduce((a, x) => a + (x.r.per[m.id] || 0) * cnt(x.h), 0) / time }));
+      return { dps: A.tot / time, time, enemy: num(S.enemy.lvl), ms };
+    } finally { S = keep; rotSig = sig; }
+  }
+  const vsTeam = k => k === 'now' ? { name: 'Team on screen', s: S } : loadTeams()[+k];
+  async function openCompare(k) {
+    const n = loadTeams().length, now = S.team.some(m => m.aid);
+    if (!n || (!now && n < 2)) { say(now ? 'Save this team first, then build another one to compare it with.' : 'Save two teams first, then compare them here.'); openSection('saved'); return; }
+    const other = k !== '' && k !== undefined ? k : '0';
+    vs = now ? ['now', other] : [other === '0' ? '1' : '0', other];
+    const dlg = $('#vsd');
+    dlg.innerHTML = `<div class="pk"><div class="pkh"><h2 id="vsh">Compare teams</h2><button type="button" data-vsclose>Done</button></div><div class="vs" id="vsb"></div><p class="note" id="vsn" role="status"></p></div>`;
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+    await drawCompare();
+  }
+  async function drawCompare() {
+    const box = $('#vsb'), saved = loadTeams(); if (!box) return;
+    const r = await Promise.all(vs.map(k => { const t = vsTeam(k); return t ? evalTeam(t.s) : null; }));
+    if (!$('#vsb')) return;
+    const top = Math.max(1, ...r.filter(Boolean).flatMap(x => x.ms.map(y => y.dps)));
+    const opts = k => (S.team.some(m => m.aid) ? [['now', 'Team on screen']] : []).concat(saved.map((t, i) => [String(i), t.name])).map(([v, t]) => `<option value="${v}"${v === k ? ' selected' : ''}>${esc(t)}</option>`).join('');
+    box.innerHTML = r.map((x, i) => {
+      const o = r[1 - i], g = x && o && o.dps > 0 ? x.dps / o.dps - 1 : 0;
+      return `<section class="vsc${g > 0.0005 ? ' win' : ''}" aria-label="${i ? 'Second' : 'First'} team"><label class="f"><span>${i ? 'Second' : 'First'} team</span><select data-vs="${i}">${opts(vs[i])}</select></label>
+        ${x ? `<p class="big">${fmt(x.dps)}</p><p class="vsg">${Math.abs(g) < 0.0005 ? 'Same DPS' : g > 0 ? `<b>+${(g * 100).toFixed(1)}%</b> more DPS` : `${(-g * 100).toFixed(1)}% less DPS`}</p>
+        <ul class="vsm">${x.ms.slice().sort((a, b) => b.dps - a.dps).map(y => `<li><span class="pic sm r${y.c.rank}">${img(y.c.icon, '')}</span><span class="vst"><span class="vsl"><b>${esc(y.c.name)}</b><b>${fmt(y.dps)}</b></span><span class="tr"><i style="width:${Math.max(1, y.dps / top * 100).toFixed(1)}%;--c:${ELV(y.c.el)}"></i></span><small>C${num(y.m.con)}${y.w ? `, ${esc(y.w.name)} R${num(y.m.w.r, 1)}` : ''}</small></span></li>`).join('')}</ul>
+        ${vs[i] === 'now' ? '' : `<button type="button" class="sec" data-vsopen="${vs[i]}">Open this team</button>`}` : '<p class="note">This team is empty.</p>'}</section>`;
+    }).join('');
+    const [a, b] = r, d = a && b ? [a.enemy !== b.enemy ? 'enemy levels' : '', a.time !== b.time ? 'fight lengths' : ''].filter(Boolean) : [];
+    $('#vsn').textContent = d.length ? `These teams use different ${d.join(' and ')}, so the comparison isn't quite like for like.` : '';
   }
 
   // ---------- GOOD import (Genshin Optimizer, Inventory Kamera and other scanners) ----------
-  let GOOD = null;
-  function lvFrom(level, asc) {
-    const l = clamp(Math.round(num(level, 90)), 1, 100);
-    if (l > 90) return String(l);
-    let p = Number.isFinite(+asc) ? clamp(Math.round(+asc), 0, 6) : D.CAPS.findIndex(c => l <= c);
-    if (p < 0) p = 6;
-    return `${l}/${D.CAPS[p]}`;
-  }
-  function parseGOOD(d) {
-    if (!d || d.format !== 'GOOD' || !Array.isArray(d.characters)) return null;
-    const byKey = {};
-    L.chars.forEach(c => { if (!String(c.id).includes('-')) byKey[D.goodKey(c.name)] = c; });
-    const chars = d.characters.map(gc => {
-      let c = byKey[gc.key];
-      const tm = String(gc.key || '').match(/^Traveler(Anemo|Geo|Electro|Dendro|Hydro|Pyro|Cryo)$/);
-      if (!c && tm) c = L.chars.find(x => x.id === '10000007-' + tm[1].toLowerCase());
-      return c ? { gc, c } : null;
-    }).filter(Boolean);
-    return { chars, weapons: Array.isArray(d.weapons) ? d.weapons : [], artifacts: Array.isArray(d.artifacts) ? d.artifacts : [], skipped: d.characters.length - chars.length };
-  }
-  function goodMember(i, x) {
-    const { gc, c } = x, m = MEMBER(i);
-    m.aid = c.id; m.lv = lvFrom(gc.level, gc.ascension); m.con = clamp(Math.round(num(gc.constellation)), 0, 6);
-    const tl = gc.talent || {};
-    m.t = { na: clamp(Math.round(num(tl.auto, 1)), 1, 10), sk: clamp(Math.round(num(tl.skill, 1)), 1, 10), bu: clamp(Math.round(num(tl.burst, 1)), 1, 10) };
-    const w = GOOD.weapons.find(y => y.location === gc.key);
-    if (w) { const wl = L.weapons.find(y => D.goodKey(y.name) === w.key); if (wl) { m.w.id = wl.id; m.w.lv = lvFrom(w.level, w.ascension); m.w.r = clamp(Math.round(num(w.refinement, 1)), 1, 5); } }
-    else m.w.id = '';
-    const arts = GOOD.artifacts.filter(a => a.location === gc.key);
-    const n = {}; arts.forEach(a => { n[a.setKey] = (n[a.setKey] || 0) + 1; });
-    const sets = Object.entries(n).filter(([, k]) => k >= 2).sort((a, b) => b[1] - a[1]).map(([k, cnt]) => ({ s: L.sets.find(s => D.goodKey(s.name) === k), cnt })).filter(y => y.s);
-    m.a.s1 = ''; m.a.s2 = '';
-    if (sets[0]) { m.a.s1 = sets[0].s.id; m.a.mode = sets[0].cnt >= 4 ? '4' : '22'; if (m.a.mode === '22' && sets[1]) m.a.s2 = sets[1].s.id; }
-    m.a.sub = Object.fromEntries(SUB_KEYS.map(([k]) => [k, 0])); m.a.mv = {};
-    arts.forEach(a => {
-      const key = D.GOOD_STAT[a.mainStatKey], v = D.mainValue(key, num(a.rarity, 5), num(a.level, 20));
-      if (a.slotKey === 'flower' || a.slotKey === 'plume') m.a.mv[a.slotKey] = v;
-      else if (['sands', 'goblet', 'circlet'].includes(a.slotKey) && key) { m.a[a.slotKey] = a.slotKey === 'goblet' && key === c.el ? 'ele' : key; m.a.mv[a.slotKey] = v; }
-      (a.substats || []).forEach(s => { const k = D.GOOD_STAT[s.key]; if (k && k in m.a.sub) m.a.sub[k] += num(s.value); });
-    });
-    PIECES.forEach(p => { if (!arts.some(a => a.slotKey === p)) m.a.mv[p] = 0; });
-    SUB_KEYS.forEach(([k]) => { m.a.sub[k] = Math.round(m.a.sub[k] * 10) / 10; });
-    return m;
-  }
+  let goodFile = null; // the build file being picked from, read by js/good.js
   function openGood() {
     const free = S.team.findIndex(m => !m.aid); if (free >= 0) S.sel = free;
     const dlg = $('#pick'); pick = { kind: 'good', i: S.sel };
@@ -1743,10 +1754,10 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
   }
   function renderGood() {
-    const g = $('#pgrid'); if (!g || !GOOD) return;
-    $('#goodhint').textContent = `Tap a character to put them in slot ${S.sel + 1}. The next tap fills the next slot.${GOOD.skipped ? ` ${GOOD.skipped} ${GOOD.skipped === 1 ? 'entry' : 'entries'} in the file didn't match a character here.` : ''}`;
+    const g = $('#pgrid'); if (!g || !goodFile) return;
+    $('#goodhint').textContent = `Tap a character to put them in slot ${S.sel + 1}. The next tap fills the next slot.${goodFile.skipped ? ` ${goodFile.skipped} ${goodFile.skipped === 1 ? 'entry' : 'entries'} in the file didn't match a character here.` : ''}`;
     const inTeam = new Set(S.team.map(m => m.aid));
-    g.innerHTML = GOOD.chars.map((x, k) => `<button type="button" class="ci r${x.c.rank}" data-gpick="${k}" style="--el:${ELV(x.c.el)}"${inTeam.has(x.c.id) ? ' disabled' : ''}><span class="pic r${x.c.rank}">${img(x.c.icon, '')}<span class="dot"></span></span><span class="nm">${esc(x.c.name)}</span><small>Lv. ${esc(x.gc.level)} · C${esc(x.gc.constellation || 0)}${inTeam.has(x.c.id) ? ' · in team' : ''}</small></button>`).join('') || '<p class="note">No characters found in this file.</p>';
+    g.innerHTML = goodFile.chars.map((x, k) => `<button type="button" class="ci r${x.c.rank}" data-gpick="${k}" style="--el:${ELV(x.c.el)}"${inTeam.has(x.c.id) ? ' disabled' : ''}><span class="pic r${x.c.rank}">${img(x.c.icon, '')}<span class="dot"></span></span><span class="nm">${esc(x.c.name)}</span><small>Lv. ${esc(x.gc.level)} · C${esc(x.gc.constellation || 0)}${inTeam.has(x.c.id) ? ' · in team' : ''}</small></button>`).join('') || '<p class="note">No characters found in this file.</p>';
   }
 
   // Earlier versions started everyone with a sample team. If that's still what's saved, untouched, start empty instead.
@@ -1858,13 +1869,14 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     if ('r' in el.dataset || el.type === 'checkbox') commit();
   });
   function useGood(d) {
-    const g = parseGOOD(d);
+    const g = GOOD.parse(d, L);
     if (!g) { say("That file isn't in GOOD format."); return; }
     if (!g.chars.length) { say('No characters in that file matched characters here.'); return; }
-    GOOD = g; openGood();
+    goodFile = g; openGood();
     say(`Found ${g.chars.length} characters. Tap the ones you want in your team.`);
   }
   document.addEventListener('change', async e => {
+    if (e.target.dataset && e.target.dataset.vs !== undefined) { const i = e.target.dataset.vs; vs[i] = e.target.value; await drawCompare(); const s = document.querySelector(`[data-vs="${i}"]`); if (s) s.focus(); return; }
     const el = e.target;
     if (el.id === 'goodfile' && el.files && el.files[0]) {
       try { useGood(JSON.parse(await el.files[0].text())); } catch (er) { say("Couldn't read that file. Choose the .json file your optimizer or scanner exported."); }
@@ -1935,11 +1947,11 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
       justAdded.add(h.id); S.hits.push(h); renderHits(); update(); commit(); say(`Added ${f.e.label}${h.rx !== 'none' ? ' (' + h.rx + ')' : ''} to the rotation.`);
       return;
     }
-    if (b.dataset.gpick !== undefined && GOOD) {
-      const x = GOOD.chars[+b.dataset.gpick]; if (!x) return;
+    if (b.dataset.gpick !== undefined && goodFile) {
+      const x = goodFile.chars[+b.dataset.gpick]; if (!x) return;
       const i = S.sel, old = S.team[i];
       S.hits = S.hits.filter(h => !(h.c === old.id && h.src));
-      S.team[i] = goodMember(i, x); summoned.add(i);
+      S.team[i] = GOOD.member(MEMBER(i), x, goodFile, L); summoned.add(i);
       await ensure(S.team[i]);
       const cc = charOf(S.team[i]); if (cc) S.team[i].inf = infuses(cc);
       const next = S.team.findIndex((m, k) => k > i && !m.aid);
@@ -1950,6 +1962,12 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     }
     if (b.dataset.lt !== undefined) {
       const t = loadTeams()[+b.dataset.lt]; const s = t && norm(t.s); if (!s) { say("That saved team couldn't be opened."); return; }
+      S = s; await ensureAll(); renderCalcParts(); commit(); say(`Opened ${t.name}. Undo goes back.`); return;
+    }
+    if (b.dataset.cmp !== undefined) { openCompare(b.dataset.cmp); return; }
+    if (b.dataset.vsclose !== undefined) { $('#vsd').close(); return; }
+    if (b.dataset.vsopen !== undefined) {
+      const t = loadTeams()[+b.dataset.vsopen], s = t && norm(t.s); $('#vsd').close(); if (!s) return;
       S = s; await ensureAll(); renderCalcParts(); commit(); say(`Opened ${t.name}. Undo goes back.`); return;
     }
     if (b.dataset.dt !== undefined) {
@@ -2038,7 +2056,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     if (k === 'z' && !e.shiftKey) { e.preventDefault(); go(hi - 1); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); go(hi + 1); }
   });
   $('#pick').addEventListener('click', e => { if (e.target === e.currentTarget) closePicker(); });
-  $('#pick').addEventListener('close', () => { pick = null; if (S && view === 'calc' && !S.team[S.sel].aid && S.team.some(m => m.aid)) renderCalcParts(); });
+  $('#pick').addEventListener('close', () => { if ($('#pick').open) return; /* already open again: this event is late */ pick = null; if (S && view === 'calc' && !S.team[S.sel].aid && S.team.some(m => m.aid)) renderCalcParts(); });
   addEventListener('hashchange', onRoute);
   addEventListener('claude:export', e => e.detail && e.detail.setRows && e.detail.setRows('#hits', window.__rows || []));
 
@@ -2050,6 +2068,13 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
   const WHEEL = ['Anemo', 'Geo', 'Electro', 'Dendro', 'Hydro', 'Pyro', 'Cryo'];
   // The game's own element emblems on Project Amber are named after the in-game element ids.
   const EMBLEM = { Anemo: 'Wind', Geo: 'Rock', Electro: 'Electric', Dendro: 'Grass', Hydro: 'Water', Pyro: 'Fire', Cryo: 'Ice' };
+  // The full opening plays once a day, on the landing page. Shared links, direct links to a page and repeat visits go straight in.
+  const INTRO_KEY = 'gdps:intro';
+  function introDue() {
+    if (!['', 'home'].includes(location.hash.slice(1))) return false;
+    try { const t = +localStorage.getItem(INTRO_KEY); if (Date.now() - t < 20 * 3600 * 1000) return false; localStorage.setItem(INTRO_KEY, Date.now()); } catch (e) { /* private mode */ }
+    return true;
+  }
   const LD = { r: 0, raf: 0, speed: 0, spinning: false, skip: false, ready: false };
   // The 3D version of the intro (js/intro3d.js) takes over when WebGL and three.js are available.
   let G3 = null;
@@ -2164,12 +2189,13 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     l.addEventListener('click', skipLoader);
     // the character art and the emblem behind it shift a little with the pointer, for depth
     l.addEventListener('pointermove', e => { l.style.setProperty('--mx', (e.clientX / innerWidth * 2 - 1).toFixed(3)); l.style.setProperty('--my', (e.clientY / innerHeight * 2 - 1).toFixed(3)); });
+    if (!introDue()) skipLoader();
     addEventListener('keydown', function k() { if ($('#loader')) skipLoader(); else removeEventListener('keydown', k); });
     spinStart(14);
   })();
   // The opening: each element lights up on the wheel and takes over the screen for a moment.
   async function intro() {
-    if (calm()) return;
+    if (calm() || LD.skip) return;
     G3 = await wait3D(2600);
     if (LD.skip) return;
     if (G3) {
@@ -2305,6 +2331,8 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
   async function start() {
     // maintenance check first, then every 5 minutes and whenever the tab comes back into view
     // read site.json first (briefly), so the first page drawn already has the current videos and maintenance state
+    const lists = D.loadLists(p => setLoad(0.08 + p * 0.72, p < 1 ? 'Loading characters, weapons and artifacts' : 'Almost ready'));
+    lists.catch(() => { }); // handled below, where it's awaited
     await Promise.race([checkVersion(), sleep(1500)]);
     setInterval(checkVersion, 5 * 60 * 1000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
@@ -2320,7 +2348,7 @@ ${newest.length ? `<section class="home-sec reveal"><div class="sh"><h2>Newest c
     view = 'calc';
     await onRoute();
     try {
-      L = await D.loadLists(p => setLoad(0.08 + p * 0.72, p < 1 ? 'Loading characters, weapons and artifacts' : 'Almost ready'));
+      L = await lists;
     } catch (e) {
       hideLoader();
       const v = $('#view');

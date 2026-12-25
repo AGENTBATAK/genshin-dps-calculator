@@ -8,11 +8,20 @@
 <title>Genshin DPS Calculator</title>
 <meta name="description" content="Free, unofficial Genshin Impact DPS calculator with every character, weapon and artifact set. Pick your team and get a DPS estimate straight away.">
 <meta name="theme-color" content="#231c3d">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Genshin DPS Calculator">
+<meta property="og:description" content="Pick your team and see how hard it really hits. Every character, weapon and artifact set, free in your browser.">
+<meta property="og:url" content="https://agentbatak.github.io/genshin-dps-calculator/">
+<meta property="og:image" content="https://agentbatak.github.io/genshin-dps-calculator/img/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Genshin DPS Calculator: a meadow at dusk under a great tree">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://gi.yatta.moe" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=58">
+<link rel="stylesheet" href="css/style.css?v=60">
 <link rel="stylesheet" href="css/loader.css?v=42">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23231c3d'/%3E%3Cpath d='M14 46h8V30h-8zM28 46h8V18h-8zM42 46h8V24h-8z' fill='%23ff8f73'/%3E%3C/svg%3E">
 </head>
@@ -95,6 +104,7 @@
 </div>
 <p class="toast" id="toast" role="status" hidden></p>
 <dialog id="pick" aria-label="Picker"></dialog>
+<dialog id="vsd" aria-labelledby="vsh"></dialog>
 
 <template id="about-tpl">
 <section class="page">
@@ -118,11 +128,12 @@
 </template>
 
 <noscript><p class="band">This calculator needs JavaScript turned on.</p></noscript>
-<script src="js/calc.js?v=21"></script>
+<script src="js/calc.js?v=22"></script>
 <script src="js/data.js?v=42"></script>
-<script src="js/weapons.js?v=1"></script>
-<script src="js/rotations.js?v=8"></script>
-<script src="js/app.js?v=72"></script>
+<script src="js/weapons.js?v=2"></script>
+<script src="js/rotations.js?v=13"></script>
+<script src="js/good.js?v=1"></script>
+<script src="js/app.js?v=78"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module" src="js/intro3d.js?v=44"></script>
 <script type="module" src="js/home3d.js?v=7"></script>

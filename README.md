@@ -13,12 +13,13 @@ Built with Claude Code: I set the direction and the design, reviewed every versi
 - **Damage of every hit and What should I upgrade next:** every talent hit's damage with your build, the next substat roll ranked by DPS gained, and a search over all main-stat combinations.
 - **Team buffs switch themselves on** when a support is in the team or someone wears the set, using the supports' real stats and talent levels. The results list every buff that's counted.
 - **Import:** load your real builds from a GOOD file (Genshin Optimizer, Inventory Kamera, Irminsul).
-- **Saved teams, comparing changes, share links, undo and redo.**
+- **Compare two teams side by side:** team DPS, each character's share and the difference, for the team on screen or any saved team.
+- **Saved teams, share links, undo and redo.**
 - **Characters:** every playable character with base stats at every level, talent multipliers for every talent level, passives and constellations. Each page opens with the character's official trailer or demo playing muted as the header intro (111 characters), with a button to watch it with sound; the few launch characters without a wide official video show their splash art.
 - **Weapons:** a page for every weapon with its wish art, stats at every level, passive at R1–R5 with the bonuses the calculator applies, ascension materials and Mora per phase, refinement costs, who can wield it, its story, and one-click equip.
 - **Artifacts:** every set with its 2-piece and 4-piece effects.
 - **3D landing page:** a meadow at dusk under a great tree, with grass and leaves moving in the wind, glowing flowers and fireflies in the featured character's element colour, light shafts, drifting petals and bloom. It's all generated in code with three.js, with no models or textures to download. It draws only while it's on screen, lowers its own detail on slow devices, and holds still for anyone who prefers reduced motion.
-- **3D loading intro:** a gold celestial globe, an astrolabe ring of the seven official element emblems, the chosen element's star chart, and a dive into its light where a random 5★ character is revealed. Built with three.js; a 2D version runs where WebGL isn't available, and it's skipped for anyone who prefers reduced motion.
+- **3D loading intro:** a gold celestial globe, an astrolabe ring of the seven official element emblems, the chosen element's star chart, and a dive into its light where a random 5★ character is revealed. Built with three.js; a 2D version runs where WebGL isn't available, it plays once a day on the landing page, shared links and direct links skip it, and it's skipped for anyone who prefers reduced motion.
 - **Official trailers:** the landing page has a gallery of official trailers, and plays the latest version trailer behind the headline where the 3D scene isn't available, all embedded from the official Genshin Impact YouTube channel.
 - **Endgame guides:** Spiral Abyss and Stygian Onslaught videos in the footer, with links to the newest guides on YouTube.
 - **Admin page:** change videos and guides, start or end maintenance and announce versions from `admin.html` (see below).
@@ -35,13 +36,23 @@ Character, weapon and artifact data and images load live from [Project Amber](ht
 | `css/style.css` | All site styles |
 | `css/loader.css` | The loading intro and character reveal |
 | `js/calc.js` | Damage formulas (pure functions) |
+| `js/good.js` | Reads build files from Genshin Optimizer and scanners |
 | `js/rotations.js` | The 20-second rotation, usual set and main stats of every character |
 | `js/data.js` | Loads and parses data from Project Amber, computes stats from growth curves, and reads effects out of constellation and passive text |
 | `js/app.js` | Views, state, saving, share links, videos, maintenance and update checks |
 | `js/weapons.js` | Weapon passives that need more than their text to read, and each character's default 4★ weapon |
 | `js/home3d.js` | The 3D meadow behind the landing page |
 | `js/intro3d.js` | The 3D loading intro (three.js, loaded from a CDN) |
+| `tests/` | Tests, run on every pull request by `.github/workflows/tests.yml` |
 | `PROMPTS.md` | Every prompt used to build the site, and what each one changed |
+
+## Tests
+
+With [Node.js](https://nodejs.org/) installed (no packages needed):
+
+```powershell
+node --test tests/*.test.js
+```
 
 ## Run it on your computer
 
@@ -159,8 +170,8 @@ This took the most rounds.
 
 ## Honest notes
 
-- The damage formulas were checked against hand calculations and the game's numbers for a few characters and weapons, but there are no automated tests yet.
+- Automated tests cover the damage formulas, build-file import, the hand-written data and `site.json`. Whole-team DPS is still compared with the simulator by hand.
 - Reading bonuses out of constellation and passive text is a heuristic. It skips anything it can't read with confidence, and assumes effects are active with full stacks.
-- Rotations are estimates. They were tuned on 306 teams from [gcsim](https://gcsim.app/), then checked on 130 teams that weren't used for tuning, with the same builds copied in: the median result is 94% of the simulated DPS, and half of the teams land between 82% and 106%. gcsim has little on the newest Snezhnaya characters, so their hit timings are my least certain estimates. Use it to compare builds and teams, not as an exact in-game number.
+- Rotations are estimates. They were tuned on 306 teams from [gcsim](https://gcsim.app/), then checked on 130 teams that weren't used for tuning, with the same builds copied in: the median result is 94% of the simulated DPS, and half of the teams land between 82% and 106%. Odette, Sandrone, Zibai, Illuga, Alyosha and the Cryo Traveler were then set against another 31 gcsim teams, and the median went from 70% to 82%; those teams were used for the fixes, so expect a little less elsewhere. Eleven characters, mostly from Snezhnaya, still haven't been checked this way, and the results say so when one of them is in the team. Use it to compare builds and teams, not as an exact in-game number.
 - 4-piece set effects assume you use the set as intended, usually with full stacks. The main damage passives count, but some smaller extra hits don't.
 - The site depends on Project Amber for game data; if that site is down, the calculator can't load characters.

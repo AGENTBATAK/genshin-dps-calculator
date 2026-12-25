@@ -1,10 +1,9 @@
 {
-  "version": "2.3.1",
+  "version": "2.5.0",
   "notes": [
-    "the team slots now always start empty, and your last team is one tap away",
-    "DPS rechecked against a combat simulator, so most teams now read higher",
-    "about 60 more weapon passives count, and new characters start with better builds",
-    "a live 3D meadow on the landing page"
+    "compare two teams side by side",
+    "the opening plays once a day, and shared links open straight away",
+    "Sandrone, Zibai, Odette and Lunar teams count bonuses that were missing"
   ],
   "maintenance": {
     "on": false,

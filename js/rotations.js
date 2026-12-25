@@ -13,7 +13,7 @@
 //          bm   multiplier on the hit's scaling, as a number or a talent value        add  extra scaling: [stat, percent or talent value]
 //          el / cat  element or attack type, where the talent table doesn't say       c    counts by constellation: {2: 45}
 //          when 'sc' | 'ss' | 'st' | 'no': only with Stellar-Conduct, Stellar Swirl, either, or neither;  'lunar' | 'nolunar'
-//          lu   counts as this Lunar or Stellar reaction's damage
+//          lu   counts as this Lunar or Stellar reaction's damage               fl   flat damage added to it, as a percent of DEF
 // A talent value is [slot, text in the talent line, multiplier].
 (function () {
   'use strict';
@@ -69,7 +69,7 @@
     Columbina: { all: [['sk:Skill', 1], ['sk:Gravity Ripple: Continuous', 10], ['bu:Skill', 1], ['sk:Gravity Interference: Lunar-Charged', 4, { when: 'lc', sh: 1 }], ['sk:Gravity Interference: Lunar-Bloom', 13, { when: 'lb', sh: 1 }], ['sk:Gravity Interference: Lunar-Crystallize', 4, { when: 'lz', sh: 1 }]], fx: [['cr', 0.15, 'three stacks']], on: [['na:Moondew Cleanse', 18, { when: 'lunar' }]], need: 12, set: NSU, b: 'hpP,ele,cr' },
     Aino: { all: [['sk:Stage 1', 2], ['sk:Stage 2', 2], ['bu:Water Ball', 14, { add: ['em', 50] }]], set: 'Instructor', b: 'em,ele,cr' },
     Dahlia: { all: [['sk:Skill', 2], ['bu:Skill', 1]], set: NOB },
-    Vodyanitsa: { all: [['sk:Skill', 1], ["sk:Horn of Spring's Call", 5], ['bu:Skill', 1, { bm: 1.8 }]], set: TOM, b: 'hpP,ele,cr' },
+    Vodyanitsa: { all: [['sk:Skill', 1], ["sk:Horn of Spring's Call", 5], ['bu:Skill', 1, { bm: 2.05 }]], set: TOM, b: 'hpP,ele,cr' },
     'Traveler (Hydro)': { all: [['sk:Torrent Surge', 1], ['sk:Dewdrop', 6], ['bu:Skill', 8]], ft: 4, set: NOB },
     // ---------------- Electro ----------------
     'Raiden Shogun': { all: [['sk:Skill', 1], ['bu:Musou no Hitotachi Base', 1, { v: 1, add: ['atk', ['bu', 'Resolve Bonus', 55]] }], ['bu:N3', 4, { v: 0.35, add: ['atk', ['bu', 'Resolve Bonus', 10.2]] }], ['bu:Charged Attack', 3, { v: 0.35, add: ['atk', ['bu', 'Resolve Bonus', 20.4]] }], ['sk:Coordinated ATK', 17, { v: 0.4 }]], ft: 8, need: 8, on: [],
@@ -121,11 +121,11 @@
       on: [['sk:Hold Skill', 1], ['sk:1-Hit Cryo', 5], ['sk:2-Hit Cryo', 5], ['sk:3-Hit Cryo', 5], ['sk:4-Hit Cryo', 5], ['sk:5-Hit Cryo', 5]].concat([1, 2, 3, 4, 5].flatMap(i => [[`sk:${i}-Hit Stellar-Conduct Swirl`, 5, { when: 'sc' }], [`sk:${i}-Hit Stellar Swirl`, 5, { when: 'ss' }]]),
         [['bu:The Evernight Yields to Dawn Stellar-Conduct Swirl', 1, { when: 'sc' }], ['bu:The Evernight Yields to Dawn Stellar Swirl', 1, { when: 'ss' }], ['bu:Doom 1-Hit Cryo', 1], ['bu:Doom 1-Hit Stellar-Conduct Swirl', 1, { when: 'sc' }], ['bu:Doom 2-Hit Stellar-Conduct Swirl', 1, { when: 'sc' }], ['bu:Doom 3-Hit Stellar-Conduct Swirl', 1, { when: 'sc' }], ['bu:Doom 1-Hit Stellar Swirl', 1, { when: 'ss' }], ['bu:Doom 2-Hit Stellar Swirl', 1, { when: 'ss' }], ['bu:Doom 3-Hit Stellar Swirl', 1, { when: 'ss' }]]),
       need: 14, set: 'Epochal Advent' },
-    Odette: { all: [['sk:Skill', 1], ["sk:Coda at Dawn's Tolling DoT", 1], ['bu:Slash', 1], ['bu:Final Slash', 1], ['sk:"Plume" Dance Move', 10], ['sk:"Wing" Dance Move', 10], ['sk:"Plume" Dance Move Stellar-Conduct Swirl', 10, { when: 'sc' }], ['sk:"Wing" Dance Move Stellar-Conduct Swirl', 10, { when: 'sc' }], ['sk:"Plume" Dance Move Stellar Swirl', 10, { when: 'ss' }], ['sk:"Wing" Dance Move Stellar Swirl', 10, { when: 'ss' }], ["sk:Coda at Dawn's Tolling Stellar-Conduct Swirl", 1, { when: 'sc' }], ["sk:Coda at Dawn's Tolling Stellar Swirl", 1, { when: 'ss' }]], fx: x => x.st ? [['stel', ['bu', 'Reaction DMG Bonus', 1], 'after the burst'], ['stel', 0.18, 'from ATK']] : [], set: 'Heart of the Furnace' },
-    Sandrone: { all: [['sk:Prism Shot', 6], ['bu:Bombardment', 1], ['bu:Convective Inhibition Ray', 1, { when: 'no' }], ['bu:Convective Inhibition Ray Stellar-Conduct', 1, { when: 'sc', bm: 1.8 }], ['bu:Convective Inhibition Ray Stellar Swirl', 1, { when: 'ss', bm: 1.8 }]],
-      on: [['na:Charged Attack Sweeping Fire', 18, { el: 'Cryo' }], ['na:Charged Attack Condensed Beam', 8, { when: 'no', el: 'Cryo' }], ['na:Charged Attack Condensed Beam Stellar-Conduct', 8, { when: 'sc' }], ['na:Charged Attack Condensed Beam Stellar Swirl', 8, { when: 'ss' }]], need: 13, fx: [['em', 160, 'from ATK']], set: 'Epochal Advent' },
+    Odette: { all: [['sk:Skill', 1], ["sk:Coda at Dawn's Tolling DoT", 3], ['bu:Slash', 1], ['bu:Final Slash', 1], ['sk:"Plume" Dance Move', 5], ['sk:"Wing" Dance Move', 5], ['sk:"Plume" Dance Move Stellar-Conduct Swirl', 5, { when: 'sc', bm: 1.25 }], ['sk:"Wing" Dance Move Stellar-Conduct Swirl', 5, { when: 'sc', bm: 1.25 }], ['sk:"Plume" Dance Move Stellar Swirl', 5, { when: 'ss', bm: 1.25 }], ['sk:"Wing" Dance Move Stellar Swirl', 5, { when: 'ss', bm: 1.25 }], ["sk:Coda at Dawn's Tolling Stellar-Conduct Swirl", 1, { when: 'sc', bm: 1.25, rxb: 60 }], ["sk:Coda at Dawn's Tolling Stellar Swirl", 1, { when: 'ss', bm: 1.25, rxb: 60 }]], fx: x => x.st ? [['stel', ['bu', 'Reaction DMG Bonus', 1], 'after the burst']] : [], set: 'Heart of the Furnace' },
+    Sandrone: { all: [['sk:Prism Shot', 8, { when: 'no' }], ['sk:Prism Shot', 4, { when: 'st' }], ['sk:Prism Shot Stellar-Conduct', 4, { when: 'sc', bm: 3.25 }], ['sk:Prism Shot Stellar Swirl', 4, { when: 'ss', bm: 3.25 }], ['bu:Bombardment', 1], ['bu:Convective Inhibition Ray', 1, { when: 'no' }], ['bu:Convective Inhibition Ray Stellar-Conduct', 1, { when: 'sc', bm: 2 }], ['bu:Convective Inhibition Ray Stellar Swirl', 1, { when: 'ss', bm: 2 }]],
+      on: [['na:Charged Attack Sweeping Fire', 27, { el: 'Cryo' }], ['na:Charged Attack Condensed Beam', 9, { when: 'no', el: 'Cryo' }], ['na:Charged Attack Condensed Beam Stellar-Conduct', 9, { when: 'sc' }], ['na:Charged Attack Condensed Beam Stellar Swirl', 9, { when: 'ss' }]], need: 13, fx: [['em', 160, 'from ATK']], set: 'Epochal Advent' },
     Lohen: { all: [['bu:Skill', 1, { v: 0.5, bm: 1.3 }]], on: [['sk:N4', 4, { cat: 'na', v: 0.3 }], ['sk:Etched Into Bone and Soul', 3, { v: 1, bm: 1.3 }]], need: 13, fx: [['atkP', 0.15, 'after a Cryo reaction']], set: BS },
-    'Traveler (Cryo)': { all: [['sk:Skill', 1], ['sk:Ice Crystal', 8], ['bu:Ice Javelin (per strike)', 5, { when: 'no', add: ['atk', 38] }], ['bu:Stellar-Conduct Ice Javelin Single Strike', 5, { when: 'sc', add: ['atk', 25] }], ['bu:Stellar Swirl Ice Javelin Single Strike', 5, { when: 'ss', add: ['atk', 38] }]], on: [['na:N5', 4, { when: 'sc', el: 'Cryo', add: ['atk', 80] }], ['na:N5', 4, { when: 'nosc' }]], need: 11, set: 'Epochal Advent' },
+    'Traveler (Cryo)': { all: [['sk:Skill', 1], ['sk:Ice Crystal', 8], ['bu:Ice Javelin (per strike)', 5, { when: 'no', add: ['atk', 38] }], ['bu:Stellar-Conduct Ice Javelin Single Strike', 5, { when: 'sc', add: ['atk', 25] }], ['bu:Stellar Swirl Ice Javelin Single Strike', 5, { when: 'ss', add: ['atk', 38] }]], on: [['na:N5', 4, { when: 'sc', el: 'Cryo', add: ['atk', 80] }], ['na:N5', 4, { when: 'nosc' }]], need: 11, fx: [['em', 160, 'from ATK']], set: 'Epochal Advent' },
     // ---------------- Anemo ----------------
     'Kaedehara Kazuha': { all: [['sk:Press Skill', 2], ['na:High Plunge', 2, { el: 'Anemo' }], ['bu:Slashing', 1], ['bu:DoT', 4]], ft: 4, sw: 8, set: VV, b: EM3 },
     Sucrose: { all: [['sk:Skill', 1], ['bu:DoT', 3]], sw: 6, set: VV, b: EM3 },
@@ -160,9 +160,9 @@
     'Yun Jin': { all: [['sk:Press', 2], ['bu:Skill', 1]], set: NOB, b: 'defP,ele,cr' },
     Kachina: { all: [['sk:Turbo Twirly Independent', 6], ['bu:Skill', 1]], set: SCR, b: 'defP,ele,cr' },
     Xilonen: { all: [['sk:Rush', 2], ['bu:Skill', 1]], off: [['na:Blade Roller 1-Hit', 2], ['na:Blade Roller 2-Hit', 2]], on: [['na:Blade Roller 1-Hit', 5, { bonus: 30 }], ['na:Blade Roller 2-Hit', 4, { bonus: 30 }], ['na:Blade Roller 3-Hit', 4, { bonus: 30 }], ['na:Blade Roller 4-Hit', 3.7, { bonus: 30 }], ['bu:Skill', 1.7]], ft: 4, need: 14, set: SCR, b: 'defP,ele,cr' },
-    Illuga: { all: [['sk:Hold', 1], ['bu:Skill', 1]], set: 'Instructor', b: 'em,ele,cr' },
+    Illuga: { all: [['sk:Hold', 1], ['bu:Skill', 1], ['+Aedon', 0, { c: { 2: 3 }, stat: 'def', pct: 200, add: ['em', 400], cat: 'burst' }]], set: 'Instructor', b: 'em,ele,cr' },
     Linnea: { all: [['sk:Lumi Pound-Pound Pummeler', 7], ['sk:Lumi Heavy Overdrive Hammer', 4, { lu: 'Lunar-Crystallize', when: 'lz' }], ['sk:Lumi Million Ton Crush', 1, { lu: 'Lunar-Crystallize', when: 'lz' }]], set: GT, b: 'defP,ele,cr' },
-    Zibai: { all: [['bu:Skill 1-Hit', 1], ['bu:Skill 2-Hit', 1, { lu: 'Lunar-Crystallize', when: 'lz' }], ['bu:Skill 2-Hit', 1, { when: 'nolz' }]], on: [['sk:Lunar Phase Shift 1-Hit', 5, { cat: 'na' }], ['sk:Lunar Phase Shift 2-Hit', 5, { cat: 'na' }], ['sk:Lunar Phase Shift 3-Hit', 5, { cat: 'na' }], ['sk:Lunar Phase Shift 4-Hit', 5, { cat: 'na' }], ['sk:Lunar Phase Shift 4-Hit Additional', 5, { lu: 'Lunar-Crystallize', when: 'lz' }], ["sk:Spirit Steed's Stride 1-Hit", 4], ["sk:Spirit Steed's Stride 2-Hit", 4, { lu: 'Lunar-Crystallize', when: 'lz', add: ['def', 60] }], ["sk:Spirit Steed's Stride 2-Hit", 4, { when: 'nolz', add: ['def', 60] }]], need: 14, fx: x => [['defP', 0.15 * ((x.n.Geo || 1) - 1), 'from other Geo characters'], ['em', 60 * (x.n.Hydro || 0), 'from Hydro characters']], set: NSU, b: 'defP,ele,cr' },
+    Zibai: { all: [['bu:Skill 1-Hit', 1.1], ['bu:Skill 2-Hit', 1.1, { lu: 'Lunar-Crystallize', when: 'lz' }], ['bu:Skill 2-Hit', 1.1, { when: 'nolz' }]], on: [['sk:Lunar Phase Shift 1-Hit', 5, { cat: 'na' }], ['sk:Lunar Phase Shift 2-Hit', 4.5, { cat: 'na' }], ['sk:Lunar Phase Shift 3-Hit', 4.5, { cat: 'na' }], ['sk:Lunar Phase Shift 4-Hit', 4.5, { cat: 'na' }], ['sk:Lunar Phase Shift 4-Hit Additional', 4.5, { lu: 'Lunar-Crystallize', when: 'lz' }], ["sk:Spirit Steed's Stride 1-Hit", 4.4], ["sk:Spirit Steed's Stride 2-Hit", 4.4, { lu: 'Lunar-Crystallize', when: 'lz', fl: 60 }], ["sk:Spirit Steed's Stride 2-Hit", 4.4, { when: 'nolz', add: ['def', 60] }]], need: 14, fx: x => [['defP', 0.15 * ((x.n.Geo || 1) - 1), 'from other Geo characters'], ['em', 60 * (x.n.Hydro || 0), 'from Hydro characters']], set: NSU, b: 'defP,ele,cr' },
     'Traveler (Geo)': { all: [['sk:Skill', 2], ['bu:Per Shockwave', 4]], set: NOB },
     // ---------------- Dendro ----------------
     Nahida: { all: [['sk:Hold', 1, { v: 1 }], ['sk:Tri-Karma Purification', 9, { v: 1 }]], fx: [['skill', 0.6, 'from Elemental Mastery'], ['cr', 0.15, 'from Elemental Mastery']], set: DM, b: 'em,ele,cr' },
@@ -181,7 +181,14 @@
   };
   // Characters whose passive turns a reaction into its Lunar or Stellar form for the whole team.
   const LUNAR = { lc: ['Ineffa', 'Flins', 'Columbina'], lb: ['Lauma', 'Nefer', 'Columbina'], lz: ['Zibai', 'Linnea', 'Columbina'] };
+  // How much each character raises the Base DMG of these reactions for the whole team, in percent, at the most. They add up.
+  const BASE = {
+    'Lunar-Charged': { Ineffa: 14, Flins: 14, Columbina: 7 }, 'Lunar-Bloom': { Lauma: 14, Nefer: 14, Columbina: 7 }, 'Lunar-Crystallize': { Zibai: 14, Linnea: 14, Columbina: 7 },
+    'Stellar-Conduct': { Odette: 14, Sandrone: 14, Anastasya: 14, Mitya: 14, 'Traveler (Cryo)': 7 }, 'Stellar Swirl': { Odette: 14, Sandrone: 14, Anastasya: 14, Vesna: 14, 'Traveler (Cryo)': 7 }
+  };
   const STELLAR = { sc: ['Anastasya', 'Danica', 'Mitya', 'Odette', 'Sandrone', 'Traveler (Cryo)'], ss: ['Anastasya', 'Vesna', 'Odette', 'Sandrone', 'Traveler (Cryo)'] };
+  // Characters whose hit counts haven't been checked against simulator teams. The results say so when one is in the team.
+  const UNTESTED = ['Anastasya', 'Danica', 'Mitya', 'Valeriy', 'Vesna', 'Vodyanitsa', 'Lohen', 'Linnea', 'Nefer', 'Iansan', 'Kachina'];
   const key = name => String(name).replace(/^(?:Aether|Lumine) \(/, 'Traveler (');
-  window.GR = { R, LUNAR, STELLAR, key, get: name => R[key(name)] || null, norm: l => l.replace(/ ?DMG ?/g, ' ').replace(/\s+:/g, ':').replace(/\s+/g, ' ').trim() };
+  window.GR = { R, LUNAR, STELLAR, base: (type, names) => Object.entries(BASE[type.replace(/ \(.*/, '')] || {}).reduce((s, [n, v]) => s + (names.includes(n) ? v : 0), 0), key, untested: name => !R[key(name)] || UNTESTED.includes(key(name)), get: name => R[key(name)] || null, norm: l => l.replace(/ ?DMG ?/g, ' ').replace(/\s+:/g, ':').replace(/\s+/g, ' ').trim() };
 })();
